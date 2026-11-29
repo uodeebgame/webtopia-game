@@ -1,0 +1,702 @@
+[
+  {
+    "id": "css_sel_temple_sign",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "multiple_choice",
+    "title": "Class Selector Basics",
+    "question": "The entrance sign of the CSS Temple reads 'Ninja Training Grounds', but its style isn't being applied. The developer wrote `.temple-sign { color: gold; }` — which HTML element would this selector actually style?",
+    "options": [
+      {
+        "text": "<div class='temple-sign'>Ninja Training Grounds</div>",
+        "correct": true
+      },
+      {
+        "text": "<div id='temple-sign'>Ninja Training Grounds</div>",
+        "correct": false
+      },
+      {
+        "text": "<div temple-sign>Ninja Training Grounds</div>",
+        "correct": false
+      },
+      {
+        "text": "<div>Ninja Training Grounds</div>",
+        "correct": false
+      }
+    ],
+    "hint": "A dot (.) before a name targets a class attribute, not an id or a custom attribute.",
+    "explanation": "The selector `.temple-sign` targets elements with `class='temple-sign'`. An id selector uses a hash (#), and raw attribute names without brackets are not valid HTML attributes.",
+    "difficulty": "beginner",
+    "xp": 50,
+    "tags": [
+      "selectors",
+      "classes",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_col_mural_restore",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fix_error",
+    "title": "Restoring Foreground Color",
+    "question": "The ancient mural in the CSS Temple needs to be restored with a deep crimson color (#C41E3A), but the current code produces a grey placeholder instead. Fix the color rule so the mural glows crimson.",
+    "initialCode": ".mural {\n  text-color: #C41E3A;\n}",
+    "correctCode": ".mural {\n  color: #C41E3A;\n}",
+    "errorType": "invalid_property",
+    "hint": "The CSS property for text color is not 'text-color'. It's a single word — the same word you use when describing something's hue.",
+    "explanation": "The correct CSS property for setting text color is `color`, not `text-color`. CSS properties like `text-color` do not exist; `color` controls both text and foreground color by default.",
+    "difficulty": "beginner",
+    "xp": 75,
+    "tags": [
+      "colors",
+      "properties",
+      "debugging",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_box_training_pad",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "build_from_scratch",
+    "title": "Box Model Padding and Margin",
+    "question": "Kai needs to place a training target inside the dojo. Create a CSS rule for `.training-target` that gives it a padding of 20px on all sides (so the target isn't cramped against its border) and a margin of 15px on all sides (so it floats with space around it from neighboring elements).",
+    "requirements": [
+      "Set padding to 20px on all sides",
+      "Set margin to 15px on all sides"
+    ],
+    "initialCode": ".training-target {\n  /* Type here */\n}",
+    "correctCode": ".training-target {\n  padding: 20px;\n  margin: 15px;\n}",
+    "hint": "The shorthand `padding: 20px;` applies 20px to all four sides. Same goes for margin.",
+    "explanation": "The box model's `padding` controls the space between an element's content and its border, while `margin` controls the space outside the border. Using the shorthand form (`padding: 20px; margin: 15px;`) sets all four sides equally.",
+    "difficulty": "beginner",
+    "xp": 80,
+    "tags": [
+      "box-model",
+      "padding",
+      "margin",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_typo_font_family",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "multiple_choice",
+    "title": "Font Family Fallback Stack",
+    "question": "The Oracle of Webtopia speaks in a mysterious ancient script, but her scroll reads in the wrong typeface. She demands the text use 'Georgia', falling back to any serif font if Georgia is unavailable. Which CSS rule achieves this?",
+    "options": [
+      {
+        "text": "font-family: 'Georgia', serif;",
+        "correct": true
+      },
+      {
+        "text": "font-family: serif, 'Georgia';",
+        "correct": false
+      },
+      {
+        "text": "font-family: Georgia- serif;",
+        "correct": false
+      },
+      {
+        "text": "font-style: 'Georgia', serif;",
+        "correct": false
+      }
+    ],
+    "hint": "The property is `font-family`, and the specific font name comes first, followed by a generic family name as a fallback separated by a comma.",
+    "explanation": "The correct syntax is `font-family: 'Georgia', serif;`. The specific font name is listed first, and a generic fallback (serif, sans-serif, etc.) is listed second so the browser has a backup option. The property is `font-family`, not `font-style`.",
+    "difficulty": "beginner",
+    "xp": 50,
+    "tags": [
+      "typography",
+      "font-family",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_display_inline_block",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fix_error",
+    "title": "Inline-Block Display Flow",
+    "question": "The Market Square in Webtopia has three shop signs that should sit side by side in a neat row. Right now, each sign is a block element that stacks vertically and takes the full width. Fix the CSS so the signs sit inline with each other, but each one still respects its own width and height values.",
+    "initialCode": ".shop-sign {\n  display: block;\n  width: 150px;\n  height: 60px;\n}",
+    "correctCode": ".shop-sign {\n  display: inline-block;\n  width: 150px;\n  height: 60px;\n}",
+    "errorType": "incorrect_property_value",
+    "hint": "You need a display value that lets elements sit side by side like inline elements, but still honor width and height like block elements. Think about combining the two words.",
+    "explanation": "`inline-block` combines the best of both worlds: elements sit side by side in the text flow (like inline) but still respect explicit width and height values (like block). Pure `inline` elements ignore width and height, while `block` elements stack vertically and span full width.",
+    "difficulty": "beginner",
+    "xp": 75,
+    "tags": [
+      "display",
+      "inline-block",
+      "debugging",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_position_fixed_nav",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "build_from_scratch",
+    "title": "Pinned Viewport Navigation",
+    "question": "The Grand Library of Webtopia is vast and scrolls endlessly. The head librarian wants the navigation bar to stay pinned at the top of the viewport so visitors can always reach it, no matter how far they scroll. Create a CSS rule for `.library-nav` that fixes it to the top of the screen with no horizontal offset and a comfortable 10px vertical spacing from the top edge.",
+    "requirements": [
+      "Use the correct position value to pin the element to the viewport",
+      "Set top offset to 10px",
+      "Set left offset to 0px"
+    ],
+    "initialCode": ".library-nav {\n  /* Type here */\n}",
+    "correctCode": ".library-nav {\n  position: fixed;\n  top: 10px;\n  left: 0;\n}",
+    "hint": "To pin an element to a specific spot on the viewport regardless of scrolling, use `position: fixed`. Then set `top` and `left` to position it.",
+    "explanation": "The `position: fixed` value pins an element relative to the viewport, so it stays in place even when the page is scrolled. Combining it with `top: 10px` and `left: 0` anchors the navigation bar 10px from the top edge and flush with the left edge, ensuring it's always visible and accessible.",
+    "difficulty": "beginner",
+    "xp": 80,
+    "tags": [
+      "position",
+      "fixed",
+      "layout",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_shadow_fountain",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "build_from_scratch",
+    "title": "Luminous Box Shadow",
+    "question": "The Peace Fountain in Webtopia's central square looks flat and lifeless. Kai wants to add a soft glow beneath the fountain basin to make it stand out at dusk. Create a CSS rule for `.fountain-basin` that applies a subtle box shadow with these properties: a horizontal offset of 0px, a vertical offset of 6px, a blur radius of 12px, and the color #FFD700 at 30% opacity.",
+    "requirements": [
+      "Use box-shadow shorthand with 0px horizontal offset",
+      "Set vertical offset to 6px",
+      "Set blur radius to 12px",
+      "Use #FFD700 with 30% opacity (rgba or hex with alpha)"
+    ],
+    "initialCode": ".fountain-basin {\n  /* Type here */\n}",
+    "correctCode": ".fountain-basin {\n  box-shadow: 0px 6px 12px rgba(255, 215, 0, 0.3);\n}",
+    "hint": "The box-shadow shorthand follows this order: horizontal offset, vertical offset, blur radius, and color. For transparent color, use rgba(red, green, blue, alpha) where alpha is between 0 and 1.",
+    "explanation": "The `box-shadow` property accepts values in this order: horizontal offset (0px), vertical offset (6px), blur radius (12px), and color. Using `rgba(255, 215, 0, 0.3)` gives gold (#FFD700) at 30% opacity, creating a soft, glowing effect beneath the fountain without an harsh, solid shadow.",
+    "difficulty": "beginner",
+    "xp": 80,
+    "tags": [
+      "box-shadow",
+      "visual-effects",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_units_temple_width",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "multiple_choice",
+    "title": "Relative Typography Units",
+    "question": "The Architect of Webtopia is designing a responsive hall where pillar widths must scale with the user's base font size. They want each pillar to be 12 times the current font size, no matter what that size is. Which unit should they use for the width?",
+    "options": [
+      {
+        "text": "12px — because pixels are the most precise unit for architecture.",
+        "correct": false
+      },
+      {
+        "text": "12em — because em is relative to the element's own font size.",
+        "correct": true
+      },
+      {
+        "text": "12rem — because rem always refers to the root font size only.",
+        "correct": false
+      },
+      {
+        "text": "12% — because percentages make the element responsive to its container.",
+        "correct": false
+      }
+    ],
+    "hint": "The question says the width should scale with the current font size. Which unit is relative to the font size of the element it's applied to?",
+    "explanation": "The `em` unit is relative to the font size of the element itself. So `12em` means 12 times the element's current font size. While `rem` is also relative to font size, it always refers to the root (html) element's font size, not the element's own. Pixels are absolute, and percentages are relative to the parent element's width — not the font size.",
+    "difficulty": "beginner",
+    "xp": 50,
+    "tags": [
+      "css-units",
+      "em",
+      "rem",
+      "responsive",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_boxmodel_debug_gate",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fix_error",
+    "title": "Border-Box Sizing Model",
+    "question": "The Great Gate of Webtopia should be exactly 400px wide, but it's overflowing its container and pushing the adjacent wall outward. The current CSS adds a 20px border and 15px padding on each side, yet the width is still set to 400px. Fix the rule so the total rendered width is exactly 400px including the border and padding.",
+    "initialCode": ".great-gate {\n  width: 400px;\n  padding: 15px;\n  border: 20px solid stone;\n}",
+    "correctCode": ".great-gate {\n  box-sizing: border-box;\n  width: 400px;\n  padding: 15px;\n  border: 20px solid stone;\n}",
+    "errorType": "missing_box_sizing",
+    "hint": "By default, CSS adds padding and border ON TOP of the specified width, making the element wider than intended. Which property makes padding and border count as part of the element's total width?",
+    "explanation": "By default, CSS uses `content-box` sizing, where `width` only covers the content area — padding and border are added on top, making the element wider than specified. Setting `box-sizing: border-box` tells the browser to include padding and border within the declared width, so the total rendered size stays at exactly 400px.",
+    "difficulty": "beginner",
+    "xp": 75,
+    "tags": [
+      "box-model",
+      "box-sizing",
+      "debugging",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_comments_vault",
+    "temple": "css",
+    "level": 1,
+    "tier": "beginner",
+    "type": "multiple_choice",
+    "title": "CSS Comment Syntax",
+    "question": "The Vault of Webtopia has a CSS file with over 500 lines of styles, and the apprentice developer is lost trying to find the rule that styles the `.treasure-chest`. The senior dev says the answer is already there — just hidden in plain sight. What should they look for?",
+    "options": [
+      {
+        "text": "A comment using `// .treasure-chest` to label the section.",
+        "correct": false
+      },
+      {
+        "text": "A comment using `<!-- .treasure-chest -->` to mark the section.",
+        "correct": false
+      },
+      {
+        "text": "A comment using `/* .treasure-chest */` to mark the section.",
+        "correct": true
+      },
+      {
+        "text": "A comment using `# .treasure-chest` to mark the section.",
+        "correct": false
+      }
+    ],
+    "hint": "CSS has its own comment syntax that the browser ignores entirely. It starts with one symbol pair and ends with another. What do CSS comments look like?",
+    "explanation": "CSS comments use `/* ... */` syntax. The browser completely ignores everything between `/*` and `*/`, so they're perfect for labeling sections, explaining complex rules, or temporarily disabling code. The other options use syntax from different languages: `//` is for JavaScript and many others, `<!-- -->` is for HTML, and `#` is for Python and shell scripts.",
+    "difficulty": "beginner",
+    "xp": 50,
+    "tags": [
+      "comments",
+      "syntax",
+      "best-practices",
+      "beginner"
+    ]
+  },
+  {
+    "id": "css_int_1",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fix_error",
+    "title": "Flexbox Line Wrapping",
+    "question": "The Ninja Temple's main altar layout is broken. The items in the flex container are overflowing instead of wrapping. Fix the flex container styling.",
+    "initialCode": ".altar { display: flex; flex-direction: row; }",
+    "correctCode": ".altar { display: flex; flex-direction: row; flex-wrap: wrap; }",
+    "errorType": "layout_overflow",
+    "requirements": ["Ensure items wrap to the next line"],
+    "hint": "Check how flex items behave when space is limited.",
+    "explanation": "Without `flex-wrap: wrap`, flex items will try to squeeze into a single line, causing overflow. Adding `wrap` allows them to move to the next line.",
+    "difficulty": "intermediate",
+    "xp": 100,
+    "tags": ["flexbox", "layout", "intermediate"]
+  },
+  {
+    "id": "css_int_2",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "build_from_scratch",
+    "title": "Fractional Grid Columns",
+    "question": "Design a 3-column layout for the ninja training ground grid where the middle column is twice the width of the outer columns.",
+    "requirements": [
+      "Use grid-template-columns",
+      "Use fractional units (1fr 2fr 1fr)"
+    ],
+    "initialCode": ".training-ground { /* Type here */ }",
+    "correctCode": ".training-ground { display: grid; grid-template-columns: 1fr 2fr 1fr; }",
+    "hint": "Remember the `fr` unit.",
+    "explanation": "`grid-template-columns: 1fr 2fr 1fr;` is the most efficient way to achieve this ratio, making the middle column twice as large as the others.",
+    "difficulty": "intermediate",
+    "xp": 120,
+    "tags": ["grid", "layout", "intermediate"]
+  },
+  {
+    "id": "css_int_3",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fill_blank",
+    "title": "Root Custom Properties",
+    "question": "Define a CSS custom property `--temple-color` with the value `gold` inside the `:root` pseudo-class, and then apply it to the `h1` element's `color` property. ___",
+    "answer": ":root { --temple-color: gold; } h1 { color: var(--temple-color); }",
+    "hint": "Use `:root` for global variables and `var()` to access them.",
+    "explanation": "Custom properties start with `--` and are accessed using the `var()` function, allowing for easy theme updates throughout the temple.",
+    "difficulty": "intermediate",
+    "xp": 110,
+    "tags": ["css-variables", "theming", "intermediate"]
+  },
+  {
+    "id": "css_int_4",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "multiple_choice",
+    "title": "Responsive Min-Width Query",
+    "question": "Which media query correctly targets screens wider than 768px?",
+    "options": [
+      {"text": "@media (max-width: 768px)", "correct": false},
+      {"text": "@media (min-width: 768px)", "correct": true},
+      {"text": "@media screen-width > 768px", "correct": false},
+      {"text": "@media (width: 768px)", "correct": false}
+    ],
+    "hint": "Look for the keyword that specifies the *minimum* width.",
+    "explanation": "`min-width` targets screens from that point *upward* in size, which is essential for responsive designs starting from mobile up to desktop.",
+    "difficulty": "intermediate",
+    "xp": 100,
+    "tags": ["responsive", "media-queries", "intermediate"]
+  },
+  {
+    "id": "css_int_5",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "debugging",
+    "title": "Pseudo-Element Dimensions",
+    "question": "A ninja's shadow (a pseudo-element `::after`) is not showing up. Fix the missing properties.",
+    "initialCode": ".ninja::after { content: ''; position: absolute; }",
+    "correctCode": ".ninja::after { content: ''; position: absolute; display: block; width: 100px; height: 10px; background: black; }",
+    "errorType": "missing_properties",
+    "requirements": ["Add display, width, height, and background"],
+    "hint": "Pseudo-elements are inline by default and need content, display, and dimensions to be visible.",
+    "explanation": "Pseudo-elements like `::after` require `content`, a display mode (like `block`), and explicit dimensions to render visibly as a shadow on the page.",
+    "difficulty": "intermediate",
+    "xp": 130,
+    "tags": ["debugging", "pseudo-elements", "intermediate"]
+  },
+  {
+    "id": "css_int_6",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "build_from_scratch",
+    "title": "Perfect Flex Centering",
+    "question": "Center a sacred scroll vertically and horizontally inside a flex container `.temple-vault`.",
+    "requirements": [
+      "Use display: flex",
+      "Use justify-content: center",
+      "Use align-items: center"
+    ],
+    "initialCode": ".temple-vault { /* Type here */ }",
+    "correctCode": ".temple-vault { display: flex; justify-content: center; align-items: center; }",
+    "hint": "Combine justify-content for horizontal alignment and align-items for vertical alignment.",
+    "explanation": "Using `justify-content: center` along with `align-items: center` on a flex container perfectly centers its direct children in both axes.",
+    "difficulty": "intermediate",
+    "xp": 120,
+    "tags": ["flexbox", "centering", "intermediate"]
+  },
+  {
+    "id": "css_int_7",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fill_blank",
+    "title": "Auto-Fit Minmax Grid",
+    "question": "Set up a grid container `.scroll-grid` to automatically place as many 200px columns as fit, stretching to fill available space using `auto-fit` and `minmax()`. ___",
+    "answer": "display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));",
+    "hint": "Combine `repeat()`, `auto-fit`, and `minmax(200px, 1fr)`.",
+    "explanation": "`repeat(auto-fit, minmax(200px, 1fr))` creates responsive columns that wrap seamlessly without needing media queries.",
+    "difficulty": "intermediate",
+    "xp": 140,
+    "tags": ["grid", "responsive", "intermediate"]
+  },
+  {
+    "id": "css_int_8",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fix_error",
+    "title": "Calc Spacing Syntax",
+    "question": "The temple doors use `calc()` to leave a 20px margin, but the syntax is broken and the door won't size correctly. Fix the calc expression.",
+    "initialCode": ".door { width: calc(100%-20px); }",
+    "correctCode": ".door { width: calc(100% - 20px); }",
+    "errorType": "syntax_error",
+    "hint": "The `calc()` function requires spaces around addition (+) and subtraction (-) operators.",
+    "explanation": "In CSS `calc()`, spaces are mandatory around `-` and `+` operators to distinguish them from negative numbers or hyphenated identifier names.",
+    "difficulty": "intermediate",
+    "xp": 110,
+    "tags": ["calc", "math", "debugging"]
+  },
+  {
+    "id": "css_int_9",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "multiple_choice",
+    "title": "Flexbox Growth Factor",
+    "question": "Which CSS property specifies how flex items grow relative to the rest of the flex items when space is available?",
+    "options": [
+      {"text": "flex-grow", "correct": true},
+      {"text": "flex-shrink", "correct": false},
+      {"text": "flex-basis", "correct": false},
+      {"text": "flex-auto", "correct": false}
+    ],
+    "hint": "It dictates how much an item will grow relative to others.",
+    "explanation": "`flex-grow` defines the ability for a flex item to grow if necessary. It accepts a unitless value that serves as a proportion.",
+    "difficulty": "intermediate",
+    "xp": 100,
+    "tags": ["flexbox", "properties", "intermediate"]
+  },
+  {
+    "id": "css_int_10",
+    "temple": "css",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "debugging",
+    "title": "Sticky Positioning Parent Overflow",
+    "question": "The temple header sticky positioning is not working. The element has `position: sticky; top: 0;` but scrolls away anyway. Fix the parent container property causing this.",
+    "initialCode": ".header-container { overflow: hidden; }\n.sticky-header { position: sticky; top: 0; }",
+    "correctCode": ".header-container { overflow: visible; }\n.sticky-header { position: sticky; top: 0; }",
+    "errorType": "parent_overflow_conflict",
+    "hint": "Sticky positioning breaks if any ancestor element has `overflow: hidden`, `scroll`, or `auto`.",
+    "explanation": "An ancestor element with `overflow: hidden/auto/scroll` creates a scrolling context that prevents `position: sticky` from working relative to the viewport.",
+    "difficulty": "intermediate",
+    "xp": 140,
+    "tags": ["position", "sticky", "debugging"]
+  },
+  {
+    "id": "css_adv_1",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "multiple_choice",
+    "title": "Adjacent Sibling Combinator",
+    "question": "Which selector specifically targets an <h2> element that directly follows an <h1> element?",
+    "options": [
+      {"text": "h1 + h2", "correct": true},
+      {"text": "h1 ~ h2", "correct": false},
+      {"text": "h1 > h2", "correct": false},
+      {"text": "h1 h2", "correct": false}
+    ],
+    "hint": "The adjacent sibling combinator uses a plus sign (+).",
+    "explanation": "The adjacent sibling combinator (+) separates two selectors and matches the second element only if it immediately follows the first element.",
+    "difficulty": "advanced",
+    "xp": 150,
+    "tags": ["selectors", "combinators", "advanced"]
+  },
+  {
+    "id": "css_adv_2",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "build_from_scratch",
+    "title": "Keyframe Pulse Animation",
+    "question": "Create a CSS keyframe animation named 'pulse' that shifts scale from 1 to 1.1 and back to 1.",
+    "requirements": [
+      "Use @keyframes pulse",
+      "Define 0%, 50%, 100% states",
+      "Transform scale(1) at 0% and 100%, scale(1.1) at 50%"
+    ],
+    "initialCode": "@keyframes pulse { /* Type here */ }",
+    "correctCode": "@keyframes pulse {\n  0%, 100% { transform: scale(1); }\n  50% { transform: scale(1.1); }\n}",
+    "hint": "Define 0% and 100% for normal scale and 50% for enlarged scale.",
+    "explanation": "@keyframes allows fine-grained control over intermediate animation steps using percentages.",
+    "difficulty": "advanced",
+    "xp": 160,
+    "tags": ["animation", "keyframes", "advanced"]
+  },
+  {
+    "id": "css_adv_3",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "fix_error",
+    "title": "Base Selector Transition",
+    "question": "The temple entrance transition is snappy instead of smooth. Move the transition to the base selector and add a duration.",
+    "initialCode": ".btn:hover { background: gold; transition: background; }",
+    "correctCode": ".btn { transition: background 0.3s ease; }\n.btn:hover { background: gold; }",
+    "errorType": "invalid_transition_placement",
+    "hint": "Transitions should be placed on the base selector, not the :hover state, and must include a duration.",
+    "explanation": "Placing `transition` on the base rule ensures the transition animates both when hovering in AND when hovering out.",
+    "difficulty": "advanced",
+    "xp": 150,
+    "tags": ["transitions", "hover", "debugging"]
+  },
+  {
+    "id": "css_adv_4",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "fill_blank",
+    "title": "Modern Container Queries",
+    "question": "Set up a container query that triggers when `.temple-card` container width exceeds 400px. ___",
+    "answer": "@container (min-width: 400px) { .card-title { font-size: 1.5rem; } }",
+    "hint": "Container queries use `@container` instead of `@media`.",
+    "explanation": "Container queries allow styling based on the size of a parent container rather than the overall viewport width.",
+    "difficulty": "advanced",
+    "xp": 180,
+    "tags": ["container-queries", "responsive", "modern-css"]
+  },
+  {
+    "id": "css_adv_5",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "debugging",
+    "title": "Stacking Context Isolation",
+    "question": "The temple modal dialog is rendering underneath background elements despite having `z-index: 9999`. Fix the stacking context issue.",
+    "initialCode": ".parent { position: relative; z-index: 1; opacity: 0.99; }\n.modal { position: absolute; z-index: 9999; }",
+    "correctCode": ".parent { position: relative; z-index: auto; opacity: 1; }\n.modal { position: absolute; z-index: 9999; }",
+    "errorType": "stacking_context_trap",
+    "hint": "Properties like `opacity < 1` or `z-index != auto` on relative elements create isolated stacking contexts.",
+    "explanation": "A child element's `z-index` cannot break out of its parent's stacking context. Setting opacity < 1 creates a new context, trapping the child's z-index inside.",
+    "difficulty": "advanced",
+    "xp": 180,
+    "tags": ["z-index", "stacking-context", "debugging"]
+  },
+  {
+    "id": "css_adv_6",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "multiple_choice",
+    "title": "Nth-Child Step Formula",
+    "question": "Which pseudo-class targets every 3rd element in a list starting from the 1st?",
+    "options": [
+      {"text": ":nth-child(3n+1)", "correct": true},
+      {"text": ":nth-child(3n)", "correct": false},
+      {"text": ":nth-child(n+3)", "correct": false},
+      {"text": ":nth-child(3-n)", "correct": false}
+    ],
+    "hint": "The formula is `An+B`, where A is step size and B is offset.",
+    "explanation": "`3n+1` matches elements at index 1, 4, 7, 10, etc.",
+    "difficulty": "advanced",
+    "xp": 150,
+    "tags": ["selectors", "nth-child", "advanced"]
+  },
+  {
+    "id": "css_adv_7",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "build_from_scratch",
+    "title": "Polygon Clip-Path Mask",
+    "question": "Create a CSS rule using `clip-path` to shape a ninja badge into a polygon triangle.",
+    "requirements": [
+      "Use clip-path",
+      "Use polygon() function with 50% 0%, 0% 100%, 100% 100%"
+    ],
+    "initialCode": ".badge { /* Type here */ }",
+    "correctCode": ".badge { clip-path: polygon(50% 0%, 0% 100%, 100% 100%); }",
+    "hint": "The polygon function accepts X Y coordinate pairs.",
+    "explanation": "`clip-path: polygon(...)` clips elements into complex geometric shapes without SVG.",
+    "difficulty": "advanced",
+    "xp": 170,
+    "tags": ["clip-path", "shapes", "advanced"]
+  },
+  {
+    "id": "css_adv_8",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "fix_error",
+    "title": "Smooth Scrolling Behavior",
+    "question": "The scroll container smooth scrolling isn't working when clicking internal anchor links. Fix the CSS property name.",
+    "initialCode": "html { scroll-style: smooth; }",
+    "correctCode": "html { scroll-behavior: smooth; }",
+    "errorType": "invalid_property",
+    "hint": "The property name is `scroll-behavior`.",
+    "explanation": "`scroll-behavior: smooth` enables smooth scrolling animation for page navigations.",
+    "difficulty": "advanced",
+    "xp": 120,
+    "tags": ["scrolling", "ux", "css-properties"]
+  },
+  {
+    "id": "css_adv_9",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "fill_blank",
+    "title": "Invert Color Filter",
+    "question": "Apply a CSS filter to invert the colors of the Dark Bug emblem by 100%. ___",
+    "answer": "filter: invert(100%);",
+    "hint": "Use the `filter` property with `invert()`.",
+    "explanation": "CSS `filter: invert(100%)` flips the colors of rendered elements.",
+    "difficulty": "advanced",
+    "xp": 130,
+    "tags": ["filters", "effects", "advanced"]
+  },
+  {
+    "id": "css_adv_10",
+    "temple": "css",
+    "level": 3,
+    "tier": "advanced",
+    "type": "debugging",
+    "title": "Glassmorphism Backdrop Filter",
+    "question": "An element with `backdrop-filter: blur(10px)` is not blurring elements behind it. Fix the missing background prerequisite.",
+    "initialCode": ".glass { backdrop-filter: blur(10px); background: #ffffff; }",
+    "correctCode": ".glass { backdrop-filter: blur(10px); background: rgba(255, 255, 255, 0.5); }",
+    "errorType": "opaque_background",
+    "hint": "Backdrop filters require a semi-transparent background (alpha channel) to reveal the blurred content behind.",
+    "explanation": "A solid opaque background blocks the backdrop filter effect because no content behind it can show through.",
+    "difficulty": "advanced",
+    "xp": 160,
+    "tags": ["backdrop-filter", "glassmorphism", "debugging"]
+  },
+  {
+    "id": "dark-bug-corrupted-scroll-capstone",
+    "temple": "css",
+    "level": 4,
+    "tier": "capstone",
+    "type": "build_from_scratch",
+    "title": "The Corrupted Scroll (Capstone Boss)",
+    "question": "The Dark Bug has seized the Grand Temple's Sacred Scroll and corrupted its styling into a chaotic mess! The once-harmonious layout is broken: selectors are wrong, the box model is shattered, flexbox and grid are in disarray, animations glitch uncontrollably, and responsive design has collapsed. You must rewrite the entire stylesheet from scratch to restore the Scroll's power and banish the Dark Bug forever. This is the FINAL BOSS FIGHT — every CSS concept you've mastered will be tested.",
+    "initialCode": "/* ===== DARK BUG'S CORRUPTED SCROLL ===== */\n/* The Dark Bug has infected every rule! */\n\n:root {\n  /* Variables corrupted — fix them */\n  --temple-gold: ;\n  --shadow-void: ;\n  --scroll-width: ;\n  --anim-speed: ;\n}\n\n* {\n  /* Box model shattered — reset it */\n  box-sizing: ;\n  margin: ;\n  padding: ;\n}\n\n.scroll-container {\n  /* Layout destroyed — rebuild with Grid */\n  display: ;\n  grid-template-columns: ;\n  grid-template-rows: ;\n  gap: ;\n  max-width: ;\n  margin: ;\n  min-height: 100vh;\n}\n\n.scroll-header {\n  /* Header misaligned — fix with Flexbox */\n  display: ;\n  justify-content: ;\n  align-items: ;\n  grid-column: ;\n  padding: ;\n  background: ;\n  border-bottom: ;\n}\n\n.scroll-title {\n  /* Title styling lost */\n  color: ;\n  font-size: ;\n  font-weight: ;\n  text-transform: ;\n  letter-spacing: ;\n  text-shadow: ;\n}\n\n.scroll-main {\n  /* Main content area */\n  grid-column: ;\n  display: ;\n  flex-direction: ;\n  gap: ;\n  padding: ;\n}\n\n.scroll-section {\n  /* Sections need structure */\n  background: ;\n  border-radius: ;\n  padding: ;\n  box-shadow: ;\n  transition: ;\n  position: relative;\n  overflow: hidden;\n}\n\n.scroll-section::before {\n  /* Pseudo-element for decorative accent */\n  content: ;\n  position: absolute;\n  top: ;\n  left: ;\n  width: ;\n  height: ;\n  background: ;\n  opacity: ;\n}\n\n.scroll-section:hover {\n  /* Hover transformation */\n  transform: ;\n  box-shadow: ;\n}\n\n.artifact-grid {\n  /* Artifact display grid */\n  display: ;\n  grid-template-columns: ;\n  gap: ;\n}\n\n.artifact-card {\n  /* Individual artifact cards */\n  background: ;\n  border: ;\n  border-radius: ;\n  padding: ;\n  text-align: ;\n  animation: ;\n}\n\n.artifact-card:nth-child(odd) {\n  /* Alternating styling with nth-child */\n  background: ;\n}\n\n.artifact-icon {\n  /* Icon animation */\n  font-size: ;\n  display: ;\n  margin: 0 auto 1rem;\n  animation: ;\n}\n\n.scroll-footer {\n  /* Footer sticky positioning */\n  grid-column: ;\n  display: ;\n  justify-content: ;\n  align-items: ;\n  padding: ;\n  background: ;\n  border-top: ;\n  font-size: ;\n  color: ;\n}\n\n/* ===== ANIMATIONS ===== */\n@keyframes pulse-glow {\n  0%, 100% { }\n  50% { }\n}\n\n@keyframes float {\n  0%, 100% { transform: translateY(0); }\n  50% { transform: translateY(); }\n}\n\n@keyframes shimmer {\n  0% { background-position: ; }\n  100% { background-position: ; }\n}\n\n@keyframes banish-bug {\n  0% { opacity: 1; transform: scale(1); }\n  100% { opacity: 0; transform: scale(); }\n}\n\n/* ===== RESPONSIVE DESIGN ===== */\n@media (max-width: 768px) {\n  .scroll-container { }\n  .scroll-header { }\n  .scroll-main { }\n  .artifact-grid { }\n}\n\n@media (max-width: 480px) {\n  .scroll-title { }\n  .scroll-section { }\n}",
+    "correctCode": "/* ===== DARK BUG'S CORRUPTED SCROLL — PURIFIED ===== */\n/* The Scroll's true styling restored! */\n\n:root {\n  --temple-gold: #FFD700;\n  --shadow-void: rgba(0, 0, 0, 0.4);\n  --scroll-width: 1200px;\n  --anim-speed: 0.6s;\n}\n\n* {\n  box-sizing: border-box;\n  margin: 0;\n  padding: 0;\n}\n\n.scroll-container {\n  display: grid;\n  grid-template-columns: 1fr;\n  grid-template-rows: auto 1fr auto;\n  gap: 0;\n  max-width: var(--scroll-width);\n  margin: 0 auto;\n  min-height: 100vh;\n  background: linear-gradient(135deg, #0D1B2A 0%, #1B2A4A 50%, #0D1B2A 100%);\n  font-family: 'Segoe UI', system-ui, sans-serif;\n  color: #E8E8E8;\n}\n\n.scroll-header {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  grid-column: 1 / -1;\n  padding: 1.5rem 2rem;\n  background: rgba(13, 27, 42, 0.95);\n  border-bottom: 3px solid var(--temple-gold);\n  backdrop-filter: blur(10px);\n  position: sticky;\n  top: 0;\n  z-index: 100;\n}\n\n.scroll-title {\n  color: var(--temple-gold);\n  font-size: clamp(1.5rem, 4vw, 2.5rem);\n  font-weight: 800;\n  text-transform: uppercase;\n  letter-spacing: 0.15em;\n  text-shadow: 0 0 20px rgba(255, 215, 0, 0.5), 0 2px 4px var(--shadow-void);\n  animation: pulse-glow 3s ease-in-out infinite;\n}\n\n.scroll-main {\n  grid-column: 1 / -1;\n  display: flex;\n  flex-direction: column;\n  gap: 2rem;\n  padding: 2rem;\n}\n\n.scroll-section {\n  background: rgba(27, 42, 74, 0.8);\n  border-radius: 16px;\n  padding: 2rem;\n  box-shadow: 0 8px 32px var(--shadow-void), inset 0 1px 0 rgba(255, 255, 255, 0.1);\n  transition: transform var(--anim-speed) cubic-bezier(0.25, 0.46, 0.45, 0.94),\n              box-shadow var(--anim-speed) ease,\n              background 0.3s ease;\n  position: relative;\n  overflow: hidden;\n  border: 1px solid rgba(255, 215, 0, 0.1);\n}\n\n.scroll-section::before {\n  content: '';\n  position: absolute;\n  top: 0;\n  left: 0;\n  width: 100%;\n  height: 4px;\n  background: linear-gradient(90deg, transparent, var(--temple-gold), transparent);\n  background-size: 200% 100%;\n  opacity: 0;\n  animation: shimmer 2s linear infinite;\n}\n\n.scroll-section:hover {\n  transform: translateY(-4px) scale(1.01);\n  box-shadow: 0 16px 48px var(--shadow-void), inset 0 1px 0 rgba(255, 255, 255, 0.15);\n  background: rgba(27, 42, 74, 0.95);\n}\n\n.scroll-section:hover::before {\n  opacity: 1;\n}\n\n.artifact-grid {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));\n  gap: 1.5rem;\n}\n\n.artifact-card {\n  background: rgba(13, 27, 42, 0.7);\n  border: 1px solid rgba(255, 215, 0, 0.2);\n  border-radius: 12px;\n  padding: 1.5rem;\n  text-align: center;\n  animation: float 4s ease-in-out infinite;\n  transition: all var(--anim-speed) ease;\n}\n\n.artifact-card:nth-child(odd) {\n  background: rgba(27, 42, 74, 0.7);\n  border-color: rgba(255, 215, 0, 0.3);\n  animation-delay: -2s;\n}\n\n.artifact-card:hover {\n  transform: translateY(-8px) rotateX(5deg);\n  border-color: var(--temple-gold);\n  box-shadow: 0 20px 40px var(--shadow-void);\n}\n\n.artifact-icon {\n  font-size: 3rem;\n  display: inline-block;\n  margin: 0 auto 1rem;\n  animation: float 3s ease-in-out infinite;\n  filter: drop-shadow(0 4px 8px var(--shadow-void));\n}\n\n.scroll-footer {\n  grid-column: 1 / -1;\n  display: flex;\n  justify-content: center;\n  align-items: center;\n  padding: 1.5rem;\n  background: rgba(13, 27, 42, 0.95);\n  border-top: 1px solid rgba(255, 215, 0, 0.2);\n  font-size: 0.9rem;\n  color: rgba(232, 232, 232, 0.7);\n}\n\n/* ===== ANIMATIONS ===== */\n@keyframes pulse-glow {\n  0%, 100% { text-shadow: 0 0 20px rgba(255, 215, 0, 0.5), 0 2px 4px var(--shadow-void); }\n  50% { text-shadow: 0 0 40px rgba(255, 215, 0, 0.8), 0 4px 8px var(--shadow-void), 0 0 60px rgba(255, 215, 0, 0.3); }\n}\n\n@keyframes float {\n  0%, 100% { transform: translateY(0) rotate(0deg); }\n  50% { transform: translateY(-10px) rotate(1deg); }\n}\n\n@keyframes shimmer {\n  0% { background-position: -200% 0; }\n  100% { background-position: 200% 0; }\n}\n\n@keyframes banish-bug {\n  0% { opacity: 1; transform: scale(1) rotate(0deg); }\n  50% { opacity: 0.5; transform: scale(1.2) rotate(180deg); }\n  100% { opacity: 0; transform: scale(0) rotate(360deg); }\n}\n\n/* ===== RESPONSIVE DESIGN ===== */\n@media (max-width: 768px) {\n  .scroll-container {\n    grid-template-rows: auto 1fr auto;\n  }\n  .scroll-header {\n    flex-direction: column;\n    gap: 1rem;\n    text-align: center;\n    padding: 1rem;\n  }\n  .scroll-main {\n    padding: 1.5rem 1rem;\n    gap: 1.5rem;\n  }\n  .artifact-grid {\n    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));\n    gap: 1rem;\n  }\n  .scroll-section {\n    padding: 1.5rem;\n  }\n}\n\n@media (max-width: 480px) {\n  .scroll-title {\n    font-size: 1.25rem;\n    letter-spacing: 0.1em;\n  }\n  .scroll-section {\n    padding: 1rem;\n    border-radius: 12px;\n  }\n  .artifact-grid {\n    grid-template-columns: 1fr;\n  }\n  .artifact-card {\n    padding: 1rem;\n  }\n  .artifact-icon {\n    font-size: 2.5rem;\n  }\n}\n\n/* ===== DARK BUG BANISHED STATE ===== */\n.scroll-container.victory .artifact-card {\n  animation: banish-bug 1s ease-out forwards;\n}\n\n.scroll-container.victory .scroll-title {\n  animation: pulse-glow 1s ease-out 3, banish-bug 1s ease-out 3.5s forwards;\n}",
+    "answer": "The player must completely reconstruct the corrupted stylesheet by: 1) Defining CSS custom properties in :root for theming, 2) Applying a universal box-sizing reset, 3) Building a full-page layout with CSS Grid (header, main, footer), 4) Using Flexbox for header alignment and main content flow, 5) Styling sections with box-shadow, border-radius, pseudo-elements (::before), and smooth transitions, 6) Creating a responsive artifact grid with auto-fit/minmax, 7) Implementing nth-child selectors for alternating card styles, 8) Crafting multiple @keyframes animations (pulse-glow, float, shimmer, banish-bug), 9) Applying transforms (translateY, scale, rotate) on hover, 10) Writing media queries at 768px and 480px breakpoints with fluid typography using clamp(), 11) Using advanced features like backdrop-filter, background-size animations, and cubic-bezier timing functions.",
+    "requirements": [
+      "Define CSS custom properties (--temple-gold, --shadow-void, --scroll-width, --anim-speed) in :root",
+      "Apply universal box-sizing: border-box reset with margin/padding reset",
+      "Build a full-page CSS Grid layout with header, main, and footer areas",
+      "Use Flexbox for header alignment (space-between, center) and main content column flow",
+      "Style .scroll-section with background, border-radius, padding, box-shadow, and transitions",
+      "Create a ::before pseudo-element with animated shimmer effect using background-size",
+      "Implement hover transforms (translateY, scale) and enhanced box-shadows",
+      "Build responsive .artifact-grid using repeat(auto-fit, minmax())",
+      "Use :nth-child(odd) for alternating artifact card backgrounds with animation-delay",
+      "Create @keyframes: pulse-glow (text-shadow), float (translateY/rotate), shimmer (background-position), banish-bug (opacity/scale/rotate)",
+      "Apply animations to elements with appropriate durations, timing functions, and iteration counts",
+      "Write media queries at 768px and 480px breakpoints adjusting grid, flex, padding, typography",
+      "Use clamp() for fluid responsive typography on .scroll-title",
+      "Include advanced features: backdrop-filter, cubic-bezier transitions, filter drop-shadow"
+    ],
+    "hint": "The Dark Bug's corruption runs deep — every rule is broken. Start from :root variables upward. Use Grid for the overall page structure (header/main/footer), Flexbox for component alignment. Remember: pseudo-elements need content: '' and positioning. For responsive grids, auto-fit + minmax is your sword. Animations need @keyframes with from/to or percentages. Media queries go at the end. The clamp() function is your secret weapon for fluid text. Victory requires mastery of ALL concepts!",
+    "explanation": "This capstone challenge is the ultimate test of CSS mastery. The corrupted scroll combines every concept from the CSS Temple: Selectors & Specificity, Box Model, CSS Variables, Flexbox, CSS Grid, Responsive Design with clamp(), Animations & Keyframes, and Advanced Glassmorphism.",
+    "difficulty": "capstone",
+    "xp": 1000,
+    "tags": [
+      "selectors",
+      "box-model",
+      "css-variables",
+      "flexbox",
+      "grid",
+      "responsive-design",
+      "animations",
+      "transitions",
+      "transforms",
+      "pseudo-elements",
+      "pseudo-classes",
+      "media-queries",
+      "clamp",
+      "keyframes",
+      "capstone",
+      "final-boss"
+    ]
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "name": "Remix Webtopia",
+  "description": "Educational coding adventure game where Kai journeys through HTML, CSS, and JavaScript temples to defeat the Dark Bug.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

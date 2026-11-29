@@ -1,0 +1,645 @@
+[
+  {
+    "id": "js_beg_1",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fill_blank",
+    "title": "Constant Variable Declaration",
+    "question": "Declare a variable named `heroName` using `const` and assign it the value `'Kai'`. ___",
+    "answer": "const heroName = 'Kai';",
+    "hint": "Use `const` followed by the identifier name and a string literal.",
+    "explanation": "`const` is used to declare variables whose reference will not be reassigned.",
+    "difficulty": "beginner",
+    "xp": 50,
+    "tags": [
+      "variables",
+      "const",
+      "beginner"
+    ]
+  },
+  {
+    "id": "js_beg_2",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "multiple_choice",
+    "title": "Boolean Typeof Operator",
+    "question": "Which data type is returned by the expression `typeof true`?",
+    "options": [
+      {
+        "text": "\"boolean\"",
+        "correct": true
+      },
+      {
+        "text": "\"string\"",
+        "correct": false
+      },
+      {
+        "text": "\"number\"",
+        "correct": false
+      },
+      {
+        "text": "\"undefined\"",
+        "correct": false
+      }
+    ],
+    "hint": "Booleans represent true/false values.",
+    "explanation": "The `typeof` operator returns a string indicating the type of the unevaluated operand.",
+    "difficulty": "beginner",
+    "xp": 40,
+    "tags": [
+      "data-types",
+      "typeof"
+    ]
+  },
+  {
+    "id": "js_beg_3",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fix_error",
+    "title": "Function Keyword Syntax",
+    "question": "Fix the function syntax error in Kai's greeting function.",
+    "initialCode": "func sayHello() { return 'Hello!'; }",
+    "correctCode": "function sayHello() { return 'Hello!'; }",
+    "errorType": "invalid_keyword",
+    "hint": "The JavaScript keyword for functions is `function`, not `func`.",
+    "explanation": "Functions in JS are declared using the full `function` keyword.",
+    "difficulty": "beginner",
+    "xp": 60,
+    "tags": [
+      "functions",
+      "syntax"
+    ]
+  },
+  {
+    "id": "js_beg_4",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "build_from_scratch",
+    "title": "Conditional Score Branching",
+    "question": "Write an if/else statement that logs 'Pass' if `score` is 70 or greater, otherwise logs 'Retry'.",
+    "requirements": [
+      "Use if and else",
+      "Check score >= 70",
+      "Use console.log('Pass') and console.log('Retry')"
+    ],
+    "initialCode": "/* Type your if/else statement here */",
+    "correctCode": "if (score >= 70) {\n  console.log('Pass');\n} else {\n  console.log('Retry');\n}",
+    "hint": "Use `>=` for greater than or equal to.",
+    "explanation": "Conditionals branch code execution based on boolean checks.",
+    "difficulty": "beginner",
+    "xp": 70,
+    "tags": [
+      "conditionals",
+      "control-flow"
+    ]
+  },
+  {
+    "id": "js_beg_5",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fill_blank",
+    "title": "Template Literal Interpolation",
+    "question": "Concatenate the string `'Code'` and `'Ninja'` into a single string using template literals. ___",
+    "answer": "`${'Code'}${'Ninja'}`",
+    "hint": "Template literals use backticks (`) and `${}` placeholders.",
+    "explanation": "Template literals allow embedded expressions and cleaner string concatenation.",
+    "difficulty": "beginner",
+    "xp": 60,
+    "tags": [
+      "strings",
+      "template-literals"
+    ]
+  },
+  {
+    "id": "js_beg_6",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "multiple_choice",
+    "title": "Zero-Indexed Array",
+    "question": "What is the index of the first item in a JavaScript array?",
+    "options": [
+      {
+        "text": "0",
+        "correct": true
+      },
+      {
+        "text": "1",
+        "correct": false
+      },
+      {
+        "text": "-1",
+        "correct": false
+      },
+      {
+        "text": "0.1",
+        "correct": false
+      }
+    ],
+    "hint": "Arrays in JavaScript are zero-indexed.",
+    "explanation": "JavaScript arrays start counting elements at index 0.",
+    "difficulty": "beginner",
+    "xp": 40,
+    "tags": [
+      "arrays",
+      "indexing"
+    ]
+  },
+  {
+    "id": "js_beg_7",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fix_error",
+    "title": "Loop Termination Boundary",
+    "question": "Fix the loop condition so that it runs exactly 3 times (i from 0 to 2).",
+    "initialCode": "for (let i = 0; i <= 3; i++) { console.log(i); }",
+    "correctCode": "for (let i = 0; i < 3; i++) { console.log(i); }",
+    "errorType": "off_by_one",
+    "hint": "Using `<=` 3 runs 4 times (0, 1, 2, 3). Change operator to `<`.",
+    "explanation": "Using `< 3` stops when `i` reaches 3, running 3 times (0, 1, 2).",
+    "difficulty": "beginner",
+    "xp": 75,
+    "tags": [
+      "loops",
+      "debugging"
+    ]
+  },
+  {
+    "id": "js_beg_8",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "build_from_scratch",
+    "title": "Object Literal Creation",
+    "question": "Create an object representing Kai with properties `name` ('Kai') and `level` (1).",
+    "requirements": [
+      "Create object literal const kai",
+      "Define name: 'Kai'",
+      "Define level: 1"
+    ],
+    "initialCode": "/* Declare const kai here */",
+    "correctCode": "const kai = {\n  name: 'Kai',\n  level: 1\n};",
+    "hint": "Use curly braces `{ key: value }`.",
+    "explanation": "Objects store key-value pairs representing entity properties.",
+    "difficulty": "beginner",
+    "xp": 80,
+    "tags": [
+      "objects",
+      "basics"
+    ]
+  },
+  {
+    "id": "js_beg_9",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "fill_blank",
+    "title": "DOM Element Selection by ID",
+    "question": "Select the element with id `'scroll'` from the DOM. ___",
+    "answer": "document.getElementById('scroll');",
+    "hint": "Use `document.getElementById()`.",
+    "explanation": "`getElementById` selects a single element matching the string ID.",
+    "difficulty": "beginner",
+    "xp": 60,
+    "tags": [
+      "dom",
+      "selectors"
+    ]
+  },
+  {
+    "id": "js_beg_10",
+    "temple": "javascript",
+    "level": 1,
+    "tier": "beginner",
+    "type": "debugging",
+    "title": "Unquoted String Literal",
+    "question": "A variable assignment is failing due to an unquoted string. Fix the error.",
+    "initialCode": "const realm = Webtopia;",
+    "correctCode": "const realm = 'Webtopia';",
+    "errorType": "reference_error",
+    "hint": "Wrap string values in single or double quotes.",
+    "explanation": "Without quotes, JS treats `Webtopia` as an undeclared variable name, throwing a ReferenceError.",
+    "difficulty": "beginner",
+    "xp": 50,
+    "tags": [
+      "strings",
+      "debugging"
+    ]
+  },
+  {
+    "id": "js_int_1",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "build_from_scratch",
+    "title": "Dynamic DOM Element Insertion",
+    "question": "The temple's message board needs to update automatically when a new scroll is added. Append a new <li> element with the text 'New Message' to the element with id 'message-list'.",
+    "requirements": [
+      "Select element by ID 'message-list'",
+      "Create a new <li> element",
+      "Set text content to 'New Message'",
+      "Append the new <li> to the container"
+    ],
+    "initialCode": "const container = document.getElementById('message-list');\n// Type your code here",
+    "correctCode": "const container = document.getElementById('message-list');\nconst newItem = document.createElement('li');\nnewItem.textContent = 'New Message';\ncontainer.appendChild(newItem);",
+    "hint": "Use createElement, setTextContent, and appendChild.",
+    "explanation": "DOM manipulation allows you to create and add elements dynamically without reloading the page.",
+    "difficulty": "intermediate",
+    "xp": 130,
+    "tags": ["dom", "manipulation", "beginner"]
+  },
+  {
+    "id": "js_int_2",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fill_blank",
+    "title": "Click Event Listener",
+    "question": "Attach a click handler to the element with class 'doorbell' that calls the function `ringGong()`. Use addEventListener. ___",
+    "answer": "document.querySelector('.doorbell').addEventListener('click', ringGong);",
+    "hint": "Use querySelector to find the element and addEventListener to bind the click.",
+    "explanation": "addEventListener is the modern way to attach event handlers in JavaScript.",
+    "difficulty": "intermediate",
+    "xp": 120,
+    "tags": ["events", "dom", "beginner"]
+  },
+  {
+    "id": "js_int_3",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fix_error",
+    "title": "Closure Loop Variable Scoping",
+    "question": "A script meant to highlight newly entered temple summons fails because the loop variable is incorrectly declared with `var`. Fix the scoping issue so the highlights persist correctly.",
+    "initialCode": "for (var i = 0; i < items.length; i++) { setTimeout(() => console.log('Highlight ' + i), 100); }",
+    "correctCode": "for (let i = 0; i < items.length; i++) { setTimeout(() => console.log('Highlight ' + i), 100); }",
+    "errorType": "block_scoping_issue",
+    "hint": "Variables declared with `var` are function-scoped. Use `let` for block scoping.",
+    "explanation": "Using `let` creates a new binding per iteration, preventing the closure bug.",
+    "difficulty": "intermediate",
+    "xp": 140,
+    "tags": ["scoping", "closures", "debugging"]
+  },
+  {
+    "id": "js_int_4",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "multiple_choice",
+    "title": "Event Delegation Pattern",
+    "question": "When dynamically adding new elements that should respond to clicks, which pattern is required?",
+    "options": [
+      {"text": "Add event listeners inside the loop", "correct": false},
+      {"text": "Use event delegation via the document", "correct": true},
+      {"text": "Use jQuery's .on() method", "correct": false},
+      {"text": "Attach listeners in a setTimeout loop", "correct": false}
+    ],
+    "hint": "Think about which element can handle events for all its descendants.",
+    "explanation": "Event delegation uses a parent listener to handle events from dynamically added children.",
+    "difficulty": "intermediate",
+    "xp": 130,
+    "tags": ["events", "delegation", "dom"]
+  },
+  {
+    "id": "js_int_5",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fix_error",
+    "title": "Array Filter Predicate Callback",
+    "question": "A script to filter treasure chests by gold amount returns only empty results. The array contains objects but the `.filter` is not working.",
+    "initialCode": "const chests = [{gold: 100}, {gold: 200}, {gold: 50}];\nconst richChests = chests.filter(gold > 150);",
+    "correctCode": "const chests = [{gold: 100}, {gold: 200}, {gold: 50}];\nconst richChests = chests.filter(chest => chest.gold > 150);",
+    "errorType": "callback_missing",
+    "hint": "The `filter` callback must use an arrow function with proper parameter naming.",
+    "explanation": "The `.filter()` method expects a function that returns true for items to keep.",
+    "difficulty": "intermediate",
+    "xp": 120,
+    "tags": ["arrays", "filter", "debugging"]
+  },
+  {
+    "id": "js_int_6",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "build_from_scratch",
+    "title": "Array Transformation with Map",
+    "question": "Transform an array of temple item names `['scroll', 'potion', 'key']` into uppercase using the `.map()` method.",
+    "requirements": [
+      "Use array .map() method",
+      "Convert strings to uppercase using toUpperCase()"
+    ],
+    "initialCode": "const items = ['scroll', 'potion', 'key'];\nconst upperItems = // Type your code here",
+    "correctCode": "const items = ['scroll', 'potion', 'key'];\nconst upperItems = items.map(item => item.toUpperCase());",
+    "hint": "Use `.map(item => item.toUpperCase())`.",
+    "explanation": "The `.map()` method creates a new array populated with the results of calling a provided function on every element.",
+    "difficulty": "intermediate",
+    "xp": 110,
+    "tags": ["arrays", "map", "methods"]
+  },
+  {
+    "id": "js_int_7",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fill_blank",
+    "title": "Object Property Destructuring",
+    "question": "Extract the `xp` and `title` properties from a `ninja` object using object destructuring. ___",
+    "answer": "const { xp, title } = ninja;",
+    "hint": "Use curly braces on the left side of the assignment operator.",
+    "explanation": "Object destructuring unpacks properties from objects into distinct variables.",
+    "difficulty": "intermediate",
+    "xp": 100,
+    "tags": ["objects", "destructuring", "es6"]
+  },
+  {
+    "id": "js_int_8",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "multiple_choice",
+    "title": "Array Pop Method",
+    "question": "Which method removes the last element from an array and returns that element?",
+    "options": [
+      {"text": "pop()", "correct": true},
+      {"text": "shift()", "correct": false},
+      {"text": "push()", "correct": false},
+      {"text": "slice()", "correct": false}
+    ],
+    "hint": "It pops the end element off the array.",
+    "explanation": "`pop()` mutates the array by removing its last element and returning it.",
+    "difficulty": "intermediate",
+    "xp": 90,
+    "tags": ["arrays", "methods"]
+  },
+  {
+    "id": "js_int_9",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "fix_error",
+    "title": "ClassList Toggle Method",
+    "question": "Fix the class toggle code so tapping a temple door toggles the 'open' class on click.",
+    "initialCode": "door.addEventListener('click', () => door.class = 'open');",
+    "correctCode": "door.addEventListener('click', () => door.classList.toggle('open'));",
+    "errorType": "invalid_property",
+    "hint": "Use `element.classList.toggle('className')` to switch CSS classes.",
+    "explanation": "DOM elements use `classList.toggle()` to add or remove classes cleanly.",
+    "difficulty": "intermediate",
+    "xp": 120,
+    "tags": ["dom", "classList", "events"]
+  },
+  {
+    "id": "js_int_10",
+    "temple": "javascript",
+    "level": 2,
+    "tier": "intermediate",
+    "type": "debugging",
+    "title": "Explicit Type Coercion",
+    "question": "A calculation meant to total 3 values returns string concatenation ('102030'). Fix the input conversion.",
+    "initialCode": "function sumInput(a, b) { return a + b; }",
+    "correctCode": "function sumInput(a, b) { return Number(a) + Number(b); }",
+    "errorType": "type_coercion",
+    "hint": "HTML input values are strings. Convert them to numbers using `Number()`.",
+    "explanation": "Form input values are strings by default. Adding them coerces numbers into string concatenation unless explicitly converted.",
+    "difficulty": "intermediate",
+    "xp": 110,
+    "tags": ["types", "coercion", "debugging"]
+  },
+  {
+    "id": "js_adv_1",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "build_from_scratch",
+    "title": "Async/Await Fetch with Try/Catch",
+    "question": "The temple's prophecy engine fetches an ancient scroll from the sky archive. Implement async/await to properly wait for the scroll to arrive.",
+    "requirements": [
+      "Use async function fetchProphesy()",
+      "Use try/catch for network errors",
+      "Await fetch('/api/prophecy') and res.json()",
+      "Log data on success"
+    ],
+    "initialCode": "async function fetchProphesy() { /* Type here */ }",
+    "correctCode": "async function fetchProphesy() {\n  try {\n    const res = await fetch('/api/prophecy');\n    const data = await res.json();\n    console.log(data);\n  } catch (err) {\n    console.error('Fetch failed:', err);\n  }\n}",
+    "hint": "Use `async function` with `await fetch(...)`.",
+    "explanation": "Wrapping `fetch()` inside an `async` function allows using `await` to pause execution until the promise resolves.",
+    "difficulty": "advanced",
+    "xp": 150,
+    "tags": ["async", "promise", "fetch"]
+  },
+  {
+    "id": "js_adv_2",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "fix_error",
+    "title": "Recursive Async Retry Mechanism",
+    "question": "The magical lantern fails when the moon is obscured. Add error handling to retry the fetch up to 3 times.",
+    "initialCode": "async function glow() { await fetch('/lantern'); }",
+    "correctCode": "async function glow(retries = 3) {\n  try {\n    await fetch('/lantern');\n  } catch (err) {\n    if (retries > 0) return glow(retries - 1);\n    throw err;\n  }\n}",
+    "errorType": "missing_retry_logic",
+    "hint": "Use recursion or a loop inside `catch` to retry attempts.",
+    "explanation": "Retrying failed async operations inside a catch block handles transient network errors gracefully.",
+    "difficulty": "advanced",
+    "xp": 160,
+    "tags": ["error-handling", "retry", "async"]
+  },
+  {
+    "id": "js_adv_3",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "multiple_choice",
+    "title": "Promise AllSettled Outcome",
+    "question": "Which Promise method waits for all promises to settle (either resolved or rejected)?",
+    "options": [
+      {"text": "Promise.allSettled()", "correct": true},
+      {"text": "Promise.all()", "correct": false},
+      {"text": "Promise.race()", "correct": false},
+      {"text": "Promise.any()", "correct": false}
+    ],
+    "hint": "It returns an array of objects describing the outcome of each promise.",
+    "explanation": "`Promise.allSettled()` waits for all input promises to complete regardless of whether they resolve or reject.",
+    "difficulty": "advanced",
+    "xp": 140,
+    "tags": ["promises", "async", "es2020"]
+  },
+  {
+    "id": "js_adv_4",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "build_from_scratch",
+    "title": "Encapsulated State Closure",
+    "question": "Create a closure function `createCounter()` that returns an object with `increment()` and `getValue()` methods to encapsulate counter state.",
+    "requirements": [
+      "Declare let count = 0 inside createCounter()",
+      "Return object with increment: () => ++count",
+      "Return getValue: () => count"
+    ],
+    "initialCode": "function createCounter() { /* Type here */ }",
+    "correctCode": "function createCounter() {\n  let count = 0;\n  return {\n    increment: () => ++count,\n    getValue: () => count\n  };\n}",
+    "hint": "Declare `let count = 0` inside the outer function to create private scope.",
+    "explanation": "Closures allow functions to maintain state across invocations while shielding internal variables from outside modification.",
+    "difficulty": "advanced",
+    "xp": 160,
+    "tags": ["closures", "encapsulation", "scope"]
+  },
+  {
+    "id": "js_adv_5",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "debugging",
+    "title": "Graceful JSON Parse Error Handling",
+    "question": "A prophecy parser crashes on malformed JSON. Wrap the parsing in a try/catch to return null on error.",
+    "initialCode": "function parseProphesy(str) { return JSON.parse(str); }",
+    "correctCode": "function parseProphesy(str) {\n  try {\n    return JSON.parse(str);\n  } catch (err) {\n    return null;\n  }\n}",
+    "errorType": "uncaught_exception",
+    "hint": "Wrap `JSON.parse` in a `try...catch` block.",
+    "explanation": "`JSON.parse()` throws a SyntaxError on invalid input. Catching it prevents uncaught exception crashes.",
+    "difficulty": "advanced",
+    "xp": 130,
+    "tags": ["json", "try-catch", "debugging"]
+  },
+  {
+    "id": "js_adv_6",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "build_from_scratch",
+    "title": "Array Accumulation with Reduce",
+    "question": "Use `Array.prototype.reduce()` to calculate the total gold sum from an array of chest objects `[{gold: 10}, {gold: 20}]`.",
+    "requirements": [
+      "Use .reduce()",
+      "Return the sum of gold values",
+      "Use 0 as initial value"
+    ],
+    "initialCode": "const chests = [{gold: 10}, {gold: 20}];\nconst total = /* Type here */",
+    "correctCode": "const chests = [{gold: 10}, {gold: 20}];\nconst total = chests.reduce((sum, item) => sum + item.gold, 0);",
+    "hint": "Pass an initial value of 0 as the second argument to `reduce()`.",
+    "explanation": "`reduce()` executes a reducer callback on each element, accumulating values into a single result.",
+    "difficulty": "advanced",
+    "xp": 150,
+    "tags": ["array-methods", "reduce", "functional"]
+  },
+  {
+    "id": "js_adv_7",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "fix_error",
+    "title": "Lexical This Binding in Callbacks",
+    "question": "Fix the `this` binding issue in the temple guardian object method so it can access its instance property after a timeout.",
+    "initialCode": "const guardian = {\n  power: 100,\n  activate() { setTimeout(function() { console.log(this.power); }, 100); }\n};",
+    "correctCode": "const guardian = {\n  power: 100,\n  activate() { setTimeout(() => console.log(this.power), 100); }\n};",
+    "errorType": "this_binding_loss",
+    "hint": "Arrow functions do not bind their own `this`; they inherit `this` from the enclosing lexical scope.",
+    "explanation": "Regular functions bind `this` to global/undefined inside setTimeout. Arrow functions preserve lexical `this`.",
+    "difficulty": "advanced",
+    "xp": 160,
+    "tags": ["this", "arrow-functions", "callbacks"]
+  },
+  {
+    "id": "js_adv_8",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "multiple_choice",
+    "title": "WeakMap Garbage Collection",
+    "question": "What is the primary benefit of using a `WeakMap` over a standard `Map` for DOM node metadata storage?",
+    "options": [
+      {"text": "Keys are weakly referenced and garbage collected if no other references exist", "correct": true},
+      {"text": "WeakMap retains order of key insertion faster", "correct": false},
+      {"text": "WeakMap supports string and number keys", "correct": false},
+      {"text": "WeakMap can be serialized to JSON directly", "correct": false}
+    ],
+    "hint": "Think about memory leaks and garbage collection when DOM nodes are removed.",
+    "explanation": "`WeakMap` holds weak references to key objects. When a DOM node key is removed from the DOM and has no other references, it gets garbage collected automatically.",
+    "difficulty": "advanced",
+    "xp": 170,
+    "tags": ["memory", "weakmap", "performance"]
+  },
+  {
+    "id": "js_adv_9",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "build_from_scratch",
+    "title": "Debounce Timer Wrapper",
+    "question": "Create a debounced version of a search function using setTimeout and clearTimeout.",
+    "requirements": [
+      "Return a new function taking ...args",
+      "Clear existing timer with clearTimeout",
+      "Set new timer with setTimeout and delay"
+    ],
+    "initialCode": "function debounce(fn, delay) { /* Type here */ }",
+    "correctCode": "function debounce(fn, delay) {\n  let timer;\n  return (...args) => {\n    clearTimeout(timer);\n    timer = setTimeout(() => fn(...args), delay);\n  };\n}",
+    "hint": "Store a `timer` variable in closure scope and clear it on each function invocation.",
+    "explanation": "Debouncing delays function execution until a specified idle time has passed since the last call, preventing rapid firing.",
+    "difficulty": "advanced",
+    "xp": 180,
+    "tags": ["debounce", "performance", "closures"]
+  },
+  {
+    "id": "js_adv_10",
+    "temple": "javascript",
+    "level": 3,
+    "tier": "advanced",
+    "type": "debugging",
+    "title": "CustomEvent Payload Detail Key",
+    "question": "A custom Event listener is not receiving data dispatched from a custom event. Fix the dispatch parameters.",
+    "initialCode": "elem.dispatchEvent(new CustomEvent('spellCast', { spell: 'Fireball' }));",
+    "correctCode": "elem.dispatchEvent(new CustomEvent('spellCast', { detail: { spell: 'Fireball' } }));",
+    "errorType": "invalid_custom_event_payload",
+    "hint": "Custom event data must be wrapped inside a `detail` property object.",
+    "explanation": "The `CustomEvent` constructor requires custom payload data to be passed under the `detail` key.",
+    "difficulty": "advanced",
+    "xp": 150,
+    "tags": ["events", "custom-events", "debugging"]
+  },
+  {
+    "id": "dark-bug-logic-labyrinth",
+    "temple": "javascript",
+    "level": 4,
+    "tier": "capstone",
+    "type": "build_from_scratch",
+    "title": "The Logic Labyrinth (Capstone Boss)",
+    "question": "The Dark Bug has corrupted the Logic Labyrinth's central control panel. The energy core is unstable (arrays), the data streams are disconnected (async/await), and the user interface is completely unresponsive (DOM events). You must rewrite the control panel's core engine to stabilize the system and banish the Dark Bug. This is the FINAL BOSS FIGHT — every JavaScript concept you've mastered will be tested.",
+    "initialCode": "// ===== DARK BUG'S CORRUPTED CONTROL PANEL =====\n// Fix the bugs and restore the Labyrinth's power!\n\nconst energyCore = [10, \"corrupt\", 30, null, 50]; // Need to filter & sum this\n\nasync function fetchData() {\n  // Async call missing try/catch/error handling\n  const response = await fetch('/api/labyrinth-status');\n  const data = await response.json();\n  return data;\n}\n\n// DOM elements are disconnected\nconst button = document.getElementById('activate-core');\n\n// Event listener is broken\nbutton.onClicked = function() {\n  // Logic to process data and update UI missing\n};",
+    "correctCode": "// ===== DARK BUG'S CORRUPTED CONTROL PANEL — PURIFIED =====\n\nconst energyCore = [10, \"corrupt\", 30, null, 50];\n\nasync function stabilizeSystem() {\n  try {\n    // 1. Array manipulation & Error handling\n    const cleanEnergy = energyCore\n      .filter(val => typeof val === 'number')\n      .reduce((sum, val) => sum + val, 0);\n\n    // 2. Async/Await with error handling\n    const response = await fetch('/api/labyrinth-status');\n    if (!response.ok) throw new Error('Labyrinth offline');\n    const data = await response.json();\n\n    // 3. Object destructuring\n    const { status, level } = data;\n\n    // 4. DOM manipulation\n    const display = document.querySelector('#system-status');\n    display.textContent = `System Stable: ${status} (Core: ${cleanEnergy})`;\n    \n  } catch (error) {\n    console.error('Corruption detected:', error.message);\n  }\n}\n\n// 5. DOM Event listener\ndocument.getElementById('activate-core').addEventListener('click', stabilizeSystem);",
+    "answer": "The player must: 1) Filter/reduce the `energyCore` array to sum only numbers, 2) Wrap async/await fetch in a try/catch block, 3) Add response checking (`!response.ok`), 4) Destructure the returned object, 5) Update the DOM using `document.querySelector` and `textContent`, 6) Attach a proper `addEventListener` instead of a broken property handler.",
+    "requirements": [
+      "Filter and reduce the `energyCore` array to extract a valid sum.",
+      "Implement async/await to fetch labyrinth status.",
+      "Use try/catch for robust error handling.",
+      "Verify API response integrity with response.ok.",
+      "Use object destructuring on the API result.",
+      "Use document.querySelector to target the UI element.",
+      "Use addEventListener to attach the click handler."
+    ],
+    "hint": "The Dark Bug loves broken state! First, purify the array (numbers only!). Wrap your async fetch in a try/catch, and check if the API response is actually successful. Finally, use addEventListener for your button — the old way is corrupted!",
+    "explanation": "This is the ultimate test of JavaScript mastery: Array Methods (filter, reduce), Async/Await with Error Handling, Object Destructuring, DOM Manipulation, and Event Listeners.",
+    "difficulty": "capstone",
+    "xp": 1000,
+    "tags": [
+      "variables",
+      "functions",
+      "dom",
+      "events",
+      "arrays",
+      "objects",
+      "async-await",
+      "error-handling",
+      "capstone",
+      "final-boss"
+    ]
+  }
+]

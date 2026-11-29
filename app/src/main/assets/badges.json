@@ -1,0 +1,38 @@
+[
+  {
+    "id": "first_challenge",
+    "name": "Initiate Coder",
+    "description": "Completed your very first coding challenge in Webtopia.",
+    "icon": "military_tech"
+  },
+  {
+    "id": "hint_free",
+    "name": "Pure Instinct",
+    "description": "Solved a challenge flawlessly without peeking at hints.",
+    "icon": "psychology"
+  },
+  {
+    "id": "html_master",
+    "name": "HTML Master Ninja",
+    "description": "Banished the Dark Bug from the Structure Shrine (HTML Temple).",
+    "icon": "account_balance"
+  },
+  {
+    "id": "css_master",
+    "name": "CSS Style Sensei",
+    "description": "Restored chromatic and visual harmony to the Style Sanctuary.",
+    "icon": "palette"
+  },
+  {
+    "id": "js_master",
+    "name": "JavaScript Code Legend",
+    "description": "Tamed asynchronous chaos and mastered the Logic Labyrinth.",
+    "icon": "bolt"
+  },
+  {
+    "id": "webtopia_savior",
+    "name": "Webtopia Savior",
+    "description": "Conquered all 3 temples and restored permanent balance to the realm!",
+    "icon": "workspace_premium"
+  }
+]

@@ -1,0 +1,141 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="256dp"
+    android:height="256dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <!-- Top Left Bandana Ribbons -->
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M195,160 C185,150 170,145 150,150 C165,165 180,172 195,174 Z" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M190,178 C175,172 155,175 140,188 C160,192 178,188 192,184 Z" />
+
+    <!-- Ninja Head Cowl -->
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M256,120 C210,120 180,150 180,195 C180,230 205,250 256,275 C307,250 332,230 332,195 C332,150 302,120 256,120 Z" />
+
+    <!-- Eye Visor Cutout / Shadow (Dark background cutout for ninja eyes) -->
+    <path
+        android:fillColor="#FF0D1B2A"
+        android:pathData="M205,185 C220,180 240,188 256,188 C272,188 292,180 307,185 C302,205 285,212 256,212 C227,212 210,205 205,185 Z" />
+
+    <!-- Left & Right Fierce Eyes -->
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M218,193 C228,193 238,198 244,204 C234,204 224,201 218,193 Z" />
+    <path
+        android:fillColor="#FF00E5FF"
+        android:pathData="M294,193 C284,193 274,198 268,204 C278,204 288,201 294,193 Z" />
+
+    <!-- Upper Circuit Lines (Left & Right of Ninja) -->
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M150,265 L180,265 L195,245 L215,245" />
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M165,265 L175,255 L190,255" />
+    <!-- Upper Left Nodes -->
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M215,245 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M190,255 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <!-- Upper Right Circuit Lines -->
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M362,265 L332,265 L317,245 L297,245" />
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M347,265 L337,255 L322,255" />
+    <!-- Upper Right Nodes -->
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M297,245 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M322,255 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <!-- Top & Bottom Frame Lines -->
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M100,275 L412,275" />
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M100,335 L412,335" />
+
+    <!-- Center Dagger/Plug beneath Text -->
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M250,335 L262,335 L262,360 L256,370 L250,360 Z" />
+
+    <!-- Lower Circuit Roots -->
+    <!-- Center Line -->
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M256,370 L256,430" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M256,430 m -5,0 a 5,5 0 1,0 10,0 a 5,5 0 1,0 -10,0" />
+
+    <!-- Left Circuit Branches -->
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M210,335 L210,360 L235,385 L235,405" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M235,405 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M190,335 L190,370 L215,395 L215,415" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M215,415 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M170,335 L170,380 L185,395 L185,410" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M185,410 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <!-- Right Circuit Branches -->
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M302,335 L302,360 L277,385 L277,405" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M277,405 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M322,335 L322,370 L297,395 L297,415" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M297,415 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+
+    <path
+        android:strokeColor="#FFD4AF37"
+        android:strokeWidth="4"
+        android:pathData="M342,335 L342,380 L327,395 L327,410" />
+    <path
+        android:fillColor="#FFD4AF37"
+        android:pathData="M327,410 m -4,0 a 4,4 0 1,0 8,0 a 4,4 0 1,0 -8,0" />
+</vector>

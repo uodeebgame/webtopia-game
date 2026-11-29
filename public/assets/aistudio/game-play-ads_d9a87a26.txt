@@ -1,0 +1,6 @@
+AdMob_App_ID=ca-app-pub-4489770480754566~9024715956
+Rewarded_Ad_Unit_ID=ca-app-pub-4489770480754566/6430342201
+Banner_Ad_Unit_ID=ca-app-pub-4489770480754566/2790374892
+Interstitial_Ad_Unit_ID=ca-app-pub-4489770480754566/5468509127
+Native_Ad_Unit_ID=ca-app-pub-4489770480754566/8681101021
+Game_Package_Name=com.egyphs.webtopia
