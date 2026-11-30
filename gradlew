@@ -100,6 +100,5 @@ fi
 
 # Split into lines to preserve trailing newline on Windows
 JVM_OPTS="$(echo "$DEFAULT_JVM_OPTS" | sed 's/,/ /g')"
-eval "set -- $JVM_OPTS \"$@\""
 
 exec "$JAVACMD" $JVM_OPTS -jar "$CLASSPATH" "$@"
