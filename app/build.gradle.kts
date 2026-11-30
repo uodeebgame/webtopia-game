@@ -81,7 +81,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 
 play {
   serviceAccountCredentials.set(
-    file(System.getenv("PLAY_SERVICE_ACCOUNT_JSON") ?: "${rootDir}/play-service-account.json")
+    file("${rootDir}/${System.getenv("PLAY_SERVICE_ACCOUNT_JSON") ?: "play-service-account.json"}")
   )
   defaultToAppBundles.set(true)
   track.set("internal")
