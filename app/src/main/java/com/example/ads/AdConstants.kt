@@ -1,5 +1,7 @@
 package com.example.ads
 
+import com.egyphs.webtopia.qrcmrm.BuildConfig
+
 /**
  * Centralized AdMob Configuration & Ad Unit Identifiers for Webtopia.
  *
