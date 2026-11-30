@@ -26,7 +26,7 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
 
       - name: Publish AAB & Store Listing to Play Console
-        run: ./gradlew bundleRelease publishRelease --no-daemon
+        run: ./gradlew bundleRelease publishReleaseBundle --no-daemon
         env:
           KEYSTORE_PATH: my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
