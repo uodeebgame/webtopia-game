@@ -48,7 +48,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.ui.components.ResponsiveScreenContainer
 import com.example.ui.components.WebtopiaLogo
 import com.example.ui.theme.CssBlue

@@ -23,7 +23,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.NinjaCyan
 import com.example.ui.theme.TextWhite

@@ -43,7 +43,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.R
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.data.model.TempleType
 import com.example.ui.components.ResponsiveScreenContainer
 import com.example.ui.components.TempleCard

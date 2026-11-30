@@ -57,7 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.data.repository.ShopCatalog
 import com.example.ui.components.ResponsiveScreenContainer
 import com.example.ui.components.WebtopiaHeaderBrand

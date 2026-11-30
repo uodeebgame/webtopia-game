@@ -19,3 +19,28 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- Google Mobile Ads (AdMob) ---
+-keep class com.google.android.gms.ads.** { *; }
+-keep class com.google.android.gms.ads.identifier.** { *; }
+-keep class com.google.ads.** { *; }
+-keep public class com.google.android.gms.common.GooglePlayServicesUtil { *; }
+-keep public class com.google.android.gms.common.GoogleApiAvailability { *; }
+
+# --- Firebase ---
+-keep class com.google.firebase.** { *; }
+-keep class com.google.android.gms.measurement.** { *; }
+-keepnames class com.google.firebase.FirebaseApp { *; }
+-keepnames class com.google.firebase.FirebaseOptions { *; }
+
+# --- Play Billing ---
+-keep class com.android.billingclient.api.** { *; }
+
+# --- Retrofit / Moshi / OkHttp ---
+-keep class com.squareup.moshi.** { *; }
+-keep class okhttp3.** { *; }
+-keep interface retrofit2.** { *; }
+
+# --- Keep model classes used across reflection/serialization ---
+-keep class com.example.data.model.** { *; }
+-keep class com.example.billing.** { *; }

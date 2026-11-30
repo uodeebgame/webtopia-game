@@ -8,9 +8,11 @@ package com.example.ads
  * always use official Google Test Ad Unit IDs.
  */
 object AdConstants {
-    const val IS_PRODUCTION: Boolean = false
+    // Read from BuildConfig (set via buildConfigField per build type):
+    //  debug -> false (Google test ad units), release -> true (live Webtopia ad units)
+    val IS_PRODUCTION: Boolean = BuildConfig.IS_PRODUCTION
 
-    const val PACKAGE_NAME = "com.egyphs.webtopia"
+    const val PACKAGE_NAME = "com.egyphs.webtopia.qrcmrm"
     const val APP_ID = "ca-app-pub-4489770480754566~9024715956"
 
     // Official Google AdMob Test Ad Unit IDs

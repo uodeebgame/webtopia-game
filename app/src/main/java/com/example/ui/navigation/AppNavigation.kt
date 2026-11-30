@@ -14,6 +14,7 @@ import com.example.ui.screens.HelpScreen
 import com.example.ui.screens.MainMenuScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SettingsScreen
+import com.example.ui.screens.EgyptPhsSplashScreen
 import com.example.ui.screens.SplashScreen
 import com.example.ui.screens.TempleLevelSelectScreen
 import com.example.ui.screens.WorldMapScreen
@@ -29,8 +30,18 @@ fun AppNavigation(
 
     NavHost(
         navController = navController,
-        startDestination = Screen.Splash.route
+        startDestination = Screen.EgyptPhsSplash.route
     ) {
+        composable(Screen.EgyptPhsSplash.route) {
+            EgyptPhsSplashScreen(
+                onNavigateToWebtopiaSplash = {
+                    navController.navigate(Screen.Splash.route) {
+                        popUpTo(Screen.EgyptPhsSplash.route) { inclusive = true }
+                    }
+                }
+            )
+        }
+
         composable(Screen.Splash.route) {
             SplashScreen(
                 onNavigateToMenu = {

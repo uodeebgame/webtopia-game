@@ -92,7 +92,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.ads.AdConstants
 import com.example.ads.AdLoadState
 import com.example.ads.AdManager

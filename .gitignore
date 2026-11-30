@@ -16,3 +16,8 @@
 local.properties
 .env
 debug.keystore
+
+# Signing secrets (never commit)
+my-upload-key.jks
+keystore.properties
+.env

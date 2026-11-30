@@ -1,6 +1,7 @@
 package com.example.ui.navigation
 
 sealed class Screen(val route: String) {
+    object EgyptPhsSplash : Screen("egyphs_splash")
     object Splash : Screen("splash")
     object MainMenu : Screen("main_menu")
     object WorldMap : Screen("world_map")

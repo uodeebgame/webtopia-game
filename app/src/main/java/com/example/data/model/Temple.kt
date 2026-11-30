@@ -2,7 +2,7 @@ package com.example.data.model
 
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
-import com.example.R
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.ui.theme.CssBlue
 import com.example.ui.theme.HtmlOrange
 import com.example.ui.theme.JsYellow
