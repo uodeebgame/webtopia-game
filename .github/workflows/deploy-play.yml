@@ -5,17 +5,38 @@ on:
     tags:
       - 'v*' # Triggers automatically whenever you push a version tag like v1.0.1
 
+permissions:
+  contents: read
+  id-token: write # Required for keyless OIDC Workload Identity Federation
+
+concurrency:
+  group: play-publish-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
+    environment: production # Optional manual approval gate before production deploys
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout Repository
+        uses: actions/checkout@v4
 
-      - name: Setup JDK 17
+      - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
+          cache: 'gradle'
+
+      # Authenticate to Google Cloud (Keyless OIDC Workload Identity Federation)
+      # Uncomment and configure when OIDC is set up in GCP (per SKILL.md Phase 1, Option A):
+      # - name: Authenticate to Google Cloud (Keyless OIDC)
+      #   id: auth
+      #   uses: google-github-actions/auth@v2
+      #   with:
+      #     create_credentials_file: true
+      #     workload_identity_provider: ${{ secrets.WORKLOAD_IDENTITY_PROVIDER }}
+      #     service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
 
       - name: Decode Keystore & Play Credentials
         run: |
@@ -33,5 +54,9 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ github.workspace }}/play-service-account.json
-          VERSION_CODE: ${{ github.run_number }}
+          BUILD_NUMBER: ${{ github.run_number }}
           VERSION_NAME: ${{ github.ref_name }}
+
+      - name: Clean Up Sensitive Artifacts
+        if: always()
+        run: rm -f my-upload-key.jks play-service-account.json
