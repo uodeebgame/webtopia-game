@@ -1,5 +1,8 @@
 package com.example.ads
 
+import android.content.Context
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -17,9 +20,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -39,11 +40,87 @@ import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
 import com.google.android.gms.ads.LoadAdError
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+private object SharedBannerHolder {
+    private var cachedAdView: AdView? = null
+    private var cachedUnitId: String? = null
+    private var cachedWidthDp: Int = 0
+    private val _loadState = MutableStateFlow(AdLoadState.IDLE)
+    val loadState: StateFlow<AdLoadState> = _loadState.asStateFlow()
+
+    fun getOrCreate(
+        context: Context,
+        adUnitId: String,
+        adWidthDp: Int,
+        adaptiveSize: AdSize
+    ): AdView? {
+        val existing = cachedAdView
+        if (existing != null && cachedUnitId == adUnitId && cachedWidthDp == adWidthDp) {
+            if (_loadState.value == AdLoadState.FAILED || _loadState.value == AdLoadState.IDLE) {
+                _loadState.value = AdLoadState.LOADING
+                try {
+                    existing.loadAd(AdRequest.Builder().build())
+                } catch (_: Throwable) {
+                    _loadState.value = AdLoadState.FAILED
+                }
+            }
+            return existing
+        }
+
+        destroy()
+        return try {
+            val created = AdView(context.applicationContext).apply {
+                setAdSize(adaptiveSize)
+                this.adUnitId = adUnitId
+                adListener = object : AdListener() {
+                    override fun onAdLoaded() {
+                        _loadState.value = AdLoadState.READY
+                    }
+
+                    override fun onAdFailedToLoad(error: LoadAdError) {
+                        _loadState.value = AdLoadState.FAILED
+                    }
+                }
+            }
+            cachedAdView = created
+            cachedUnitId = adUnitId
+            cachedWidthDp = adWidthDp
+            _loadState.value = AdLoadState.LOADING
+            created.loadAd(AdRequest.Builder().build())
+            created
+        } catch (_: Throwable) {
+            _loadState.value = AdLoadState.FAILED
+            null
+        }
+    }
+
+    fun markFailedIfStillLoading() {
+        if (_loadState.value == AdLoadState.LOADING) {
+            _loadState.value = AdLoadState.FAILED
+        }
+    }
+
+    fun destroy() {
+        try {
+            (cachedAdView?.parent as? ViewGroup)?.removeView(cachedAdView)
+            cachedAdView?.destroy()
+        } catch (_: Throwable) {
+            // Safe no-op during teardown
+        }
+        cachedAdView = null
+        cachedUnitId = null
+        cachedWidthDp = 0
+        _loadState.value = AdLoadState.IDLE
+    }
+}
 
 /**
  * Anchored Adaptive Banner Ad wrapper adhering to Google AdMob standards,
- * respecting [AdManager.isAdFreeUser], offline availability, load timeouts,
- * and Compose preview/non-Android environments.
+ * reusing a single shared AdView instance across screens and respecting
+ * [AdManager.isAdFreeUser], offline availability, load timeouts, and preview mode.
  */
 @Composable
 fun BannerAdView(
@@ -54,6 +131,13 @@ fun BannerAdView(
     val isAdFreeUser by AdManager.isAdFreeUser.collectAsState()
     val isOnline by AdManager.isOnline.collectAsState()
     val canRequestAds by AdManager.canRequestAds.collectAsState()
+    val adLoadState by SharedBannerHolder.loadState.collectAsState()
+
+    LaunchedEffect(isAdFreeUser) {
+        if (isAdFreeUser) {
+            SharedBannerHolder.destroy()
+        }
+    }
 
     if (isAdFreeUser) return
 
@@ -81,21 +165,15 @@ fun BannerAdView(
     if (!canRequestAds) return
 
     val context = LocalContext.current
-    var adLoadState by remember(adUnitId) { mutableStateOf(AdLoadState.LOADING) }
 
     if (!isOnline && adLoadState != AdLoadState.READY) {
-        return
-    }
-    if (adLoadState == AdLoadState.FAILED) {
         return
     }
 
     LaunchedEffect(adUnitId, adLoadState) {
         if (adLoadState == AdLoadState.LOADING) {
             delay(AdConstants.AD_LOAD_TIMEOUT_MS)
-            if (adLoadState == AdLoadState.LOADING) {
-                adLoadState = AdLoadState.FAILED
-            }
+            SharedBannerHolder.markFailedIfStillLoading()
         }
     }
 
@@ -114,41 +192,18 @@ fun BannerAdView(
             }
         }
 
-        val adView = remember(adUnitId, adaptiveSize) {
-            try {
-                AdView(context).apply {
-                    setAdSize(adaptiveSize)
-                    this.adUnitId = adUnitId
-                    adListener = object : AdListener() {
-                        override fun onAdLoaded() {
-                            adLoadState = AdLoadState.READY
-                        }
-
-                        override fun onAdFailedToLoad(error: LoadAdError) {
-                            adLoadState = AdLoadState.FAILED
-                        }
-                    }
-                    loadAd(AdRequest.Builder().build())
-                }
-            } catch (_: Throwable) {
-                null
-            }
-        }
-
-        if (adView == null) {
-            LaunchedEffect(Unit) {
-                adLoadState = AdLoadState.FAILED
-            }
-            return@BoxWithConstraints
-        }
+        val adView = remember(adUnitId, adWidthDp) {
+            SharedBannerHolder.getOrCreate(
+                context = context,
+                adUnitId = adUnitId,
+                adWidthDp = adWidthDp,
+                adaptiveSize = adaptiveSize
+            )
+        } ?: return@BoxWithConstraints
 
         DisposableEffect(adView) {
             onDispose {
-                try {
-                    adView.destroy()
-                } catch (_: Throwable) {
-                    // Ignore cleanup exceptions on non-standard contexts
-                }
+                (adView.parent as? ViewGroup)?.removeView(adView)
             }
         }
 
@@ -162,7 +217,7 @@ fun BannerAdView(
                     .border(1.dp, DarkSurfaceVariant.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
                     .padding(vertical = 4.dp)
             } else {
-                // Keep AdView attached at 0dp/invisible while loading so no empty box shows on slow fill
+                // Collapse visual box while loading/failed so empty space never blocks UI
                 Modifier
                     .fillMaxWidth()
                     .height(0.dp)
@@ -189,7 +244,31 @@ fun BannerAdView(
                         .fillMaxWidth()
                         .let { if (isReady) it.defaultMinSize(minHeight = 50.dp) else it }
                         .testTag("admob_banner_view"),
-                    factory = { adView }
+                    factory = { hostContext ->
+                        FrameLayout(hostContext).apply {
+                            (adView.parent as? ViewGroup)?.removeView(adView)
+                            addView(
+                                adView,
+                                FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                    FrameLayout.LayoutParams.WRAP_CONTENT
+                                )
+                            )
+                        }
+                    },
+                    update = { container ->
+                        if (adView.parent !== container) {
+                            (adView.parent as? ViewGroup)?.removeView(adView)
+                            container.removeAllViews()
+                            container.addView(
+                                adView,
+                                FrameLayout.LayoutParams(
+                                    FrameLayout.LayoutParams.MATCH_PARENT,
+                                    FrameLayout.LayoutParams.WRAP_CONTENT
+                                )
+                            )
+                        }
+                    }
                 )
             }
         }

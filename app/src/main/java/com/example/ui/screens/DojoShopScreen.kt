@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -27,13 +29,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -48,16 +49,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -86,6 +89,7 @@ import com.example.ads.NativeAdCard
 import com.example.ads.findActivity
 import com.example.billing.BillingCatalog
 import com.example.billing.BillingConnectionState
+import com.example.billing.BillingIssueType
 import com.example.billing.BillingUiEvent
 import com.example.data.model.Currency
 import com.example.data.model.ShopCategory
@@ -93,10 +97,10 @@ import com.example.data.model.ShopItem
 import com.example.ui.components.ResponsiveScreenContainer
 import com.example.ui.theme.DarkBg
 import com.example.ui.theme.DarkSurface
+import com.example.ui.theme.EmeraldSuccess
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.GoldSecondary
 import com.example.ui.theme.NinjaCyan
-import com.example.ui.theme.NinjaGreen
 import com.example.ui.theme.NinjaPurple
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextPrimary
@@ -104,6 +108,7 @@ import com.example.ui.util.SoundType
 import com.example.viewmodel.GameViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,6 +123,8 @@ fun DojoShopScreen(
     val rewardedAdState by AdManager.rewardedAdState.collectAsState()
     val isOnline by AdManager.isOnline.collectAsState()
     val billingConnectionState by gameViewModel.billingConnectionState.collectAsState()
+    val billingDiagnostic by gameViewModel.billingDiagnostic.collectAsState()
+    val liveOwnedPlayProductIds by gameViewModel.liveOwnedPlayProductIds.collectAsState()
     val storeProductPrices by gameViewModel.storeProductPrices.collectAsState()
     val pendingProductIds by gameViewModel.pendingProductIds.collectAsState()
     val activePurchasingProductId by gameViewModel.activePurchasingProductId.collectAsState()
@@ -128,8 +135,14 @@ fun DojoShopScreen(
     LaunchedEffect(isInspectionMode) {
         if (!isInspectionMode) {
             AdManager.refreshNetworkStatus(context)
-            AdManager.refreshExpiredAdsIfNeeded(context)
+            AdManager.ensureRewardedPreloaded(context.findActivity() ?: context)
             gameViewModel.refreshStoreCatalog()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            gameViewModel.clearShopTransientState()
         }
     }
 
@@ -146,32 +159,76 @@ fun DojoShopScreen(
                     snackbarHostState.showSnackbar("Purchase canceled.")
                 }
                 is BillingUiEvent.PurchaseError -> {
-                    snackbarHostState.showSnackbar(event.message)
+                    if (event.canRetry) {
+                        val result = snackbarHostState.showSnackbar(
+                            message = event.message,
+                            actionLabel = "Retry",
+                            duration = SnackbarDuration.Long
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            gameViewModel.retryBillingConnection()
+                        }
+                    } else {
+                        snackbarHostState.showSnackbar(
+                            message = event.message,
+                            duration = SnackbarDuration.Long
+                        )
+                    }
                 }
                 is BillingUiEvent.RestoreResult -> {
-                    snackbarHostState.showSnackbar(event.message)
+                    if (!event.isSuccess && event.canRetry) {
+                        val result = snackbarHostState.showSnackbar(
+                            message = event.message,
+                            actionLabel = "Retry",
+                            duration = SnackbarDuration.Long
+                        )
+                        if (result == SnackbarResult.ActionPerformed) {
+                            gameViewModel.retryBillingConnection()
+                        }
+                    } else {
+                        snackbarHostState.showSnackbar(event.message)
+                    }
                 }
             }
         }
     }
 
     var selectedTab by remember { mutableIntStateOf(0) }
-    var selectedItemForPurchase by remember { mutableStateOf<ShopItem?>(null) }
     var currencyMenuExpanded by remember { mutableStateOf(false) }
     var isClaimAdWaiting by remember { mutableStateOf(false) }
+    var sponsorAdNotice by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(rewardedAdState, isOnline) {
+        when {
+            !isOnline || rewardedAdState == AdLoadState.OFFLINE -> {
+                isClaimAdWaiting = false
+            }
+            rewardedAdState == AdLoadState.READY -> {
+                sponsorAdNotice = null
+            }
+            rewardedAdState == AdLoadState.FAILED -> {
+                isClaimAdWaiting = false
+                sponsorAdNotice = "No sponsor clip available right now."
+            }
+        }
+    }
 
     LaunchedEffect(isClaimAdWaiting) {
         if (isClaimAdWaiting) {
             delay(AdConstants.AD_LOAD_TIMEOUT_MS + 2_000L)
             if (isClaimAdWaiting) {
                 isClaimAdWaiting = false
-                snackbarHostState.showSnackbar("Sponsor video took too long to load. Please try again.")
+                sponsorAdNotice = "No sponsor clip available right now."
+                snackbarHostState.showSnackbar("No sponsor clip available right now.")
             }
         }
     }
 
-    val isClaimAdLoading = !isInspectionMode && (isClaimAdWaiting || rewardedAdState == AdLoadState.LOADING)
     val isClaimAdOffline = !isInspectionMode && (!isOnline || rewardedAdState == AdLoadState.OFFLINE)
+    val isClaimAdLoading = !isInspectionMode && !isClaimAdOffline &&
+        (isClaimAdWaiting || rewardedAdState == AdLoadState.LOADING || rewardedAdState == AdLoadState.IDLE)
+    val isClaimAdFailed = !isInspectionMode && !isClaimAdOffline && !isClaimAdLoading &&
+        rewardedAdState == AdLoadState.FAILED
 
     val categories = ShopCategory.values()
     val currentCategory = categories[selectedTab]
@@ -254,6 +311,13 @@ fun DojoShopScreen(
                 )
             )
         },
+        bottomBar = {
+            BannerAdView(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        },
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = DarkBg
     ) { paddingValues ->
@@ -315,11 +379,11 @@ fun DojoShopScreen(
                             lineHeight = 16.sp
                         )
                         if (!isInspectionMode && storeProductPrices.isEmpty() &&
-                            billingConnectionState != BillingConnectionState.CONNECTED
+                            billingConnectionState == BillingConnectionState.CONNECTING
                         ) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Store prices offline/unavailable — showing estimated fallback prices",
+                                text = "Loading local prices from Google Play...",
                                 color = GoldSecondary,
                                 fontSize = 10.sp
                             )
@@ -328,35 +392,139 @@ fun DojoShopScreen(
                 }
             }
 
-            // Category Tab Row
-            ScrollableTabRow(
-                selectedTabIndex = selectedTab,
-                containerColor = DarkBg,
-                contentColor = GoldPrimary,
-                edgePadding = 16.dp,
-                indicator = { tabPositions ->
-                    TabRowDefaults.SecondaryIndicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = GoldPrimary
+            AnimatedVisibility(
+                visible = !isInspectionMode &&
+                    billingDiagnostic.type != BillingIssueType.NONE &&
+                    billingDiagnostic.message.isNotBlank(),
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .testTag("shop_billing_diagnostic_card"),
+                    colors = CardDefaults.cardColors(containerColor = DarkSurface),
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (billingDiagnostic.canRetry) NinjaCyan.copy(alpha = 0.55f) else GoldSecondary.copy(alpha = 0.45f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = billingDiagnostic.message,
+                            color = TextMuted,
+                            fontSize = 11.sp,
+                            lineHeight = 15.sp,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (billingDiagnostic.canRetry) {
+                            OutlinedButton(
+                                onClick = { gameViewModel.retryBillingConnection() },
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("shop_billing_retry_button"),
+                                shape = RoundedCornerShape(8.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, NinjaCyan),
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = NinjaCyan)
+                            ) {
+                                Text(
+                                    text = "Retry",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Category Tab Row with subtle edge fade & scroll affordance
+            Box(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                ScrollableTabRow(
+                    selectedTabIndex = selectedTab,
+                    containerColor = DarkBg,
+                    contentColor = GoldPrimary,
+                    edgePadding = 12.dp,
+                    indicator = { tabPositions ->
+                        TabRowDefaults.SecondaryIndicator(
+                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            color = GoldPrimary
+                        )
+                    }
+                ) {
+                    categories.forEachIndexed { index, category ->
+                        Tab(
+                            selected = selectedTab == index,
+                            onClick = {
+                                gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                selectedTab = index
+                            },
+                            text = {
+                                Text(
+                                    text = category.displayName,
+                                    fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (selectedTab == index) GoldPrimary else TextMuted,
+                                    fontSize = 13.sp,
+                                    maxLines = 1
+                                )
+                            }
+                        )
+                    }
+                }
+
+                if (selectedTab > 0) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterStart)
+                            .width(20.dp)
+                            .height(44.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(DarkBg, Color.Transparent)
+                                )
+                            )
                     )
                 }
-            ) {
-                categories.forEachIndexed { index, category ->
-                    Tab(
-                        selected = selectedTab == index,
-                        onClick = {
-                            gameViewModel.playSfx(SoundType.BUTTON_CLICK)
-                            selectedTab = index
-                        },
-                        text = {
-                            Text(
-                                text = category.displayName,
-                                fontWeight = if (selectedTab == index) FontWeight.Bold else FontWeight.Normal,
-                                color = if (selectedTab == index) GoldPrimary else TextMuted,
-                                fontSize = 14.sp
+
+                if (selectedTab < categories.lastIndex) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .width(34.dp)
+                            .height(44.dp)
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Transparent, DarkBg.copy(alpha = 0.92f), DarkBg)
+                                )
                             )
-                        }
-                    )
+                            .clickable {
+                                gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                selectedTab = (selectedTab + 1).coerceAtMost(categories.lastIndex)
+                            }
+                            .testTag("shop_tabs_scroll_hint"),
+                        contentAlignment = Alignment.CenterEnd
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = "Scroll tabs right",
+                            tint = GoldPrimary,
+                            modifier = Modifier
+                                .padding(end = 4.dp)
+                                .size(18.dp)
+                        )
+                    }
                 }
             }
 
@@ -366,7 +534,7 @@ fun DojoShopScreen(
                     .fillMaxSize()
                     .weight(1f)
                     .testTag("shop_item_list"),
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 // Daily Rewarded Ad Bonus Card
@@ -411,41 +579,60 @@ fun DojoShopScreen(
 
                             Button(
                                 onClick = {
+                                    sponsorAdNotice = null
                                     val activity = context.findActivity()
-                                    if (activity != null) {
+                                    if (isClaimAdFailed) {
+                                        isClaimAdWaiting = true
+                                        AdManager.ensureRewardedPreloaded(activity ?: context)
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("No sponsor clip available right now.")
+                                        }
+                                    } else if (activity != null) {
+                                        val rewardGranted = AtomicBoolean(false)
                                         isClaimAdWaiting = true
                                         AdManager.showRewardedAd(
                                             activity = activity,
                                             onRewardEarned = { _, _ ->
-                                                isClaimAdWaiting = false
-                                                gameViewModel.addHintScrolls(2)
-                                                gameViewModel.addBonusXp(50)
-                                                coroutineScope.launch {
-                                                    snackbarHostState.showSnackbar("Dojo sponsor reward granted: +2 Scrolls & +50 XP!")
+                                                if (rewardGranted.compareAndSet(false, true)) {
+                                                    isClaimAdWaiting = false
+                                                    sponsorAdNotice = null
+                                                    gameViewModel.addHintScrolls(2)
+                                                    gameViewModel.addBonusXp(50)
+                                                    coroutineScope.launch {
+                                                        snackbarHostState.showSnackbar("Dojo sponsor reward granted: +2 Scrolls & +50 XP!")
+                                                    }
                                                 }
                                             },
                                             onDismissedOrFailed = {
                                                 isClaimAdWaiting = false
                                             },
                                             onAdUnavailable = { reason ->
+                                                isClaimAdWaiting = false
+                                                sponsorAdNotice = reason
                                                 coroutineScope.launch {
                                                     snackbarHostState.showSnackbar(reason)
                                                 }
                                             }
                                         )
                                     } else {
+                                        sponsorAdNotice = "No sponsor clip available right now."
                                         coroutineScope.launch {
-                                            snackbarHostState.showSnackbar("Sponsor video unavailable right now.")
+                                            snackbarHostState.showSnackbar("No sponsor clip available right now.")
                                         }
                                     }
                                 },
                                 enabled = !isClaimAdLoading && !isClaimAdOffline,
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = GoldPrimary,
-                                    contentColor = DarkBg,
+                                    containerColor = if (isClaimAdFailed) DarkSurface else GoldPrimary,
+                                    contentColor = if (isClaimAdFailed) GoldPrimary else DarkBg,
                                     disabledContainerColor = GoldPrimary.copy(alpha = 0.25f),
                                     disabledContentColor = TextMuted
                                 ),
+                                border = if (isClaimAdFailed) {
+                                    androidx.compose.foundation.BorderStroke(1.dp, GoldPrimary.copy(alpha = 0.55f))
+                                } else {
+                                    null
+                                },
                                 shape = RoundedCornerShape(10.dp),
                                 contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
@@ -470,6 +657,14 @@ fun DojoShopScreen(
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                     }
+                                    isClaimAdFailed -> {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = "Retry Sponsor Clip",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                    }
                                     else -> {
                                         Icon(
                                             imageVector = Icons.Default.PlayArrow,
@@ -483,6 +678,7 @@ fun DojoShopScreen(
                                     text = when {
                                         isClaimAdLoading -> "LOADING AD..."
                                         isClaimAdOffline -> "AD UNAVAILABLE OFFLINE"
+                                        isClaimAdFailed -> "RETRY SPONSOR CLIP"
                                         else -> "CLAIM"
                                     },
                                     fontWeight = FontWeight.Bold,
@@ -491,17 +687,33 @@ fun DojoShopScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+
+                            val statusNotice = when {
+                                isClaimAdOffline -> "No sponsor clip available right now."
+                                isClaimAdFailed -> sponsorAdNotice ?: "No sponsor clip available right now."
+                                else -> sponsorAdNotice
+                            }
+                            if (!statusNotice.isNullOrBlank()) {
+                                Text(
+                                    text = statusNotice,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = GoldSecondary,
+                                    fontSize = 11.sp,
+                                    modifier = Modifier.testTag("sponsor_clip_status_text")
+                                )
+                            }
                         }
                     }
                 }
 
                 items(filteredItems, key = { it.id }) { item ->
-                    val isConsumable = BillingCatalog.isConsumable(item.id)
-                    val isPurchased = !isConsumable && (
-                        playerProfile.purchasedItemIds.contains(item.id) ||
-                            (item.id == BillingCatalog.PRODUCT_MASTER_TRAINER && playerProfile.isMasterTrainer) ||
-                            (item.id == BillingCatalog.PRODUCT_REMOVE_ADS && playerProfile.effectiveAdFree)
-                        )
+                    val isOwned = BillingCatalog.isItemOwned(
+                        itemId = item.id,
+                        profilePurchasedIds = playerProfile.purchasedItemIds,
+                        livePlayOwnedIds = liveOwnedPlayProductIds,
+                        isMasterTrainer = playerProfile.isMasterTrainer,
+                        isAdFree = playerProfile.effectiveAdFree
+                    )
                     val isEquipped = (item.id == playerProfile.equippedSkinId) || (item.id == playerProfile.equippedThemeId)
                     val displayPrice = gameViewModel.getDisplayPrice(item, storeProductPrices, isInspectionMode)
                     val isPending = pendingProductIds.contains(item.id)
@@ -510,12 +722,12 @@ fun DojoShopScreen(
                     ShopItemCard(
                         item = item,
                         priceText = displayPrice.text,
-                        isPurchased = isPurchased,
+                        isPurchased = isOwned,
                         isEquipped = isEquipped,
                         isPending = isPending,
                         isPurchasing = isPurchasing,
                         onAction = {
-                            if (isPurchased) {
+                            if (isOwned) {
                                 if (item.category == ShopCategory.KAI_SKIN) {
                                     gameViewModel.equipSkin(item.id)
                                     coroutineScope.launch {
@@ -528,7 +740,16 @@ fun DojoShopScreen(
                                     }
                                 }
                             } else {
-                                selectedItemForPurchase = item
+                                val activity = if (isInspectionMode) null else context.findActivity()
+                                if (activity != null) {
+                                    gameViewModel.launchBillingPurchase(activity, item)
+                                } else {
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(
+                                            "Preview mode: test real purchases on a Play-enabled Android device via Internal Testing."
+                                        )
+                                    }
+                                }
                             }
                         }
                     )
@@ -546,6 +767,12 @@ fun DojoShopScreen(
                         onClick = {
                             if (!isInspectionMode) {
                                 gameViewModel.restorePurchases()
+                            } else {
+                                coroutineScope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        "Restore Purchases requires a Google Play-enabled device."
+                                    )
+                                }
                             }
                         },
                         enabled = !isRestoringPurchases,
@@ -579,126 +806,8 @@ fun DojoShopScreen(
                     }
                 }
             }
-
-            // Bottom Banner Ad
-            BannerAdView(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         }
-    }
-
-    // Google Play Billing Confirmation Dialog
-    selectedItemForPurchase?.let { item ->
-        val displayPrice = gameViewModel.getDisplayPrice(item, storeProductPrices, isInspectionMode)
-        val priceString = displayPrice.text
-        val isConsumable = BillingCatalog.isConsumable(item.id)
-        AlertDialog(
-            onDismissRequest = { selectedItemForPurchase = null },
-            title = {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.ShoppingCart,
-                        contentDescription = "Google Play Purchase",
-                        tint = GoldPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "Google Play Store",
-                        color = TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
-                    )
-                }
-            },
-            text = {
-                Column {
-                    Text(
-                        text = item.title,
-                        fontWeight = FontWeight.Bold,
-                        color = GoldPrimary,
-                        fontSize = 16.sp
-                    )
-                    Text(
-                        text = item.subtitle,
-                        color = TextMuted,
-                        fontSize = 13.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = item.description,
-                        color = TextPrimary,
-                        fontSize = 13.sp
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(DarkBg)
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = if (displayPrice.isStorePrice) "Google Play Price:" else "Estimated Price:",
-                            color = TextMuted,
-                            fontSize = 13.sp
-                        )
-                        Text(
-                            text = priceString,
-                            color = GoldPrimary,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (isConsumable) {
-                            "🔒 Google Play consumable pack. Can be purchased again anytime."
-                        } else {
-                            "🔒 Google Play permanent unlock. Restorable across devices."
-                        },
-                        color = NinjaGreen,
-                        fontSize = 11.sp
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val activity = if (isInspectionMode) null else context.findActivity()
-                        selectedItemForPurchase = null
-                        if (activity != null) {
-                            gameViewModel.launchBillingPurchase(activity, item)
-                        } else {
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Google Play checkout requires an active device screen.")
-                            }
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = GoldPrimary,
-                        contentColor = DarkBg
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier
-                        .defaultMinSize(minHeight = 48.dp)
-                        .testTag("confirm_purchase_button")
-                ) {
-                    Text("Unlock ($priceString)", fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { selectedItemForPurchase = null },
-                    modifier = Modifier.defaultMinSize(minHeight = 48.dp)
-                ) {
-                    Text("Cancel", color = TextMuted)
-                }
-            },
-            containerColor = DarkSurface,
-            shape = RoundedCornerShape(16.dp)
-        )
     }
 }
 
@@ -783,7 +892,7 @@ private fun ShopItemCard(
                 // Price Tag
                 Text(
                     text = if (isPurchased && item.basePriceUsd > 0) "OWNED" else priceText,
-                    color = if (isPurchased) NinjaGreen else GoldPrimary,
+                    color = if (isPurchased) EmeraldSuccess else GoldPrimary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     maxLines = 1
@@ -848,8 +957,8 @@ private fun ShopItemCard(
                             modifier = Modifier.defaultMinSize(minHeight = 48.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(
-                                disabledContainerColor = NinjaGreen.copy(alpha = 0.2f),
-                                disabledContentColor = NinjaGreen
+                                disabledContainerColor = EmeraldSuccess.copy(alpha = 0.2f),
+                                disabledContentColor = EmeraldSuccess
                             ),
                             shape = RoundedCornerShape(8.dp)
                         ) {

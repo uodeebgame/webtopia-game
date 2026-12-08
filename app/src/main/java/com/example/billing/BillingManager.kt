@@ -2,9 +2,12 @@ package com.example.billing
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
@@ -24,6 +27,7 @@ import com.example.data.model.Currency
 import com.example.data.model.ShopItem
 import com.example.data.repository.ShopCatalog
 import com.example.data.repository.UserPreferencesRepository
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -34,6 +38,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.lang.ref.WeakReference
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -44,12 +49,39 @@ enum class BillingConnectionState {
     UNAVAILABLE
 }
 
+enum class BillingIssueType {
+    NONE,
+    PREVIEW_OR_UNSUPPORTED,
+    OFFLINE,
+    SERVICE_DISCONNECTED,
+    SKU_NOT_CONFIGURED,
+    DEVELOPER_CONFIG,
+    CHECKOUT_FAILED
+}
+
+data class BillingDiagnostic(
+    val type: BillingIssueType = BillingIssueType.NONE,
+    val message: String = "",
+    val canRetry: Boolean = false,
+    val responseCode: Int? = null,
+    val debugMessage: String? = null
+)
+
 sealed interface BillingUiEvent {
     data class PurchaseSuccess(val productId: String, val message: String) : BillingUiEvent
     data class PurchasePending(val productId: String, val message: String) : BillingUiEvent
     data class PurchaseCanceled(val productId: String?) : BillingUiEvent
-    data class PurchaseError(val message: String) : BillingUiEvent
-    data class RestoreResult(val restoredCount: Int, val message: String, val isSuccess: Boolean) : BillingUiEvent
+    data class PurchaseError(
+        val message: String,
+        val canRetry: Boolean = false,
+        val issueType: BillingIssueType = BillingIssueType.CHECKOUT_FAILED
+    ) : BillingUiEvent
+    data class RestoreResult(
+        val restoredCount: Int,
+        val message: String,
+        val isSuccess: Boolean,
+        val canRetry: Boolean = false
+    ) : BillingUiEvent
 }
 
 /**
@@ -64,7 +96,21 @@ object BillingManager {
     private const val PURCHASE_LAUNCH_TIMEOUT_MS = 15_000L
     private const val MAX_CONNECT_RETRIES = 3
 
-    private val billingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val billingExceptionHandler = CoroutineExceptionHandler { _, throwable ->
+        Log.e(TAG, "Unhandled coroutine exception in BillingManager", throwable)
+        clearAllLoadingStates()
+    }
+
+    private val billingScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + billingExceptionHandler)
+
+    private fun isActivitySafeForBilling(activity: Activity?): Boolean {
+        if (activity == null || activity.isFinishing || activity.isDestroyed) return false
+        return if (activity is ComponentActivity) {
+            activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        } else {
+            true
+        }
+    }
 
     private var appContext: Context? = null
     private var prefsRepository: UserPreferencesRepository? = null
@@ -100,6 +146,12 @@ object BillingManager {
     private val _isRestoringPurchases = MutableStateFlow(false)
     val isRestoringPurchases: StateFlow<Boolean> = _isRestoringPurchases.asStateFlow()
 
+    private val _diagnosticState = MutableStateFlow(BillingDiagnostic())
+    val diagnosticState: StateFlow<BillingDiagnostic> = _diagnosticState.asStateFlow()
+
+    private val _ownedNonConsumableIds = MutableStateFlow<Set<String>>(emptySet())
+    val ownedNonConsumableIds: StateFlow<Set<String>> = _ownedNonConsumableIds.asStateFlow()
+
     private val _events = MutableSharedFlow<BillingUiEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<BillingUiEvent> = _events.asSharedFlow()
 
@@ -132,12 +184,23 @@ object BillingManager {
                 restorePurchases(isUserInitiated = true)
             }
             else -> {
-                val message = mapBillingErrorMessage(billingResult, "Purchase failed")
+                val diagnostic = classifyBillingFailure(
+                    responseCode = billingResult.responseCode,
+                    debugMessage = billingResult.debugMessage,
+                    contextLabel = "Purchase failed"
+                )
+                _diagnosticState.value = diagnostic
                 Log.w(
                     TAG,
                     "PurchasesUpdated error (code=${billingResult.responseCode}): ${billingResult.debugMessage}"
                 )
-                emitEvent(BillingUiEvent.PurchaseError(message))
+                emitEvent(
+                    BillingUiEvent.PurchaseError(
+                        message = diagnostic.message,
+                        canRetry = diagnostic.canRetry,
+                        issueType = diagnostic.type
+                    )
+                )
             }
         }
     }
@@ -145,6 +208,14 @@ object BillingManager {
     fun initialize(context: Context, prefsRepo: UserPreferencesRepository) {
         appContext = context.applicationContext
         prefsRepository = prefsRepo
+
+        if (!isPlayStoreInstalledAndEnabled(context.applicationContext)) {
+            Log.i(TAG, "Google Play Store app unavailable; running in preview/non-Play mode.")
+            _connectionState.value = BillingConnectionState.UNAVAILABLE
+            _diagnosticState.value = previewDiagnostic()
+            clearAllLoadingStates()
+            return
+        }
 
         if (isInitialized.get() && billingClient != null) {
             if (_connectionState.value == BillingConnectionState.DISCONNECTED) {
@@ -171,14 +242,14 @@ object BillingManager {
         } catch (e: Throwable) {
             Log.w(TAG, "Google Play Billing unavailable in current environment: ${e.message}")
             _connectionState.value = BillingConnectionState.UNAVAILABLE
-            _isProductQueryLoading.value = false
-            _isRestoringPurchases.value = false
-            _activePurchasingProductId.value = null
+            _diagnosticState.value = previewDiagnostic(e.message)
+            clearAllLoadingStates()
         }
     }
 
     fun refreshPurchasesOnResume() {
         val client = billingClient ?: return
+        if (_connectionState.value == BillingConnectionState.UNAVAILABLE) return
         if (client.isReady) {
             restorePurchases(isUserInitiated = false)
             if (productDetailsMap.isEmpty()) {
@@ -189,10 +260,77 @@ object BillingManager {
         }
     }
 
+    fun reconnectAndRefresh() {
+        val ctx = appContext
+        if (ctx != null && !isPlayStoreInstalledAndEnabled(ctx)) {
+            _connectionState.value = BillingConnectionState.UNAVAILABLE
+            val diag = previewDiagnostic()
+            _diagnosticState.value = diag
+            clearAllLoadingStates()
+            emitEvent(BillingUiEvent.PurchaseError(diag.message, canRetry = false, issueType = diag.type))
+            return
+        }
+
+        if (ctx != null) {
+            AdManager.refreshNetworkStatus(ctx)
+        }
+        if (!AdManager.isOnline.value) {
+            val offlineDiag = BillingDiagnostic(
+                type = BillingIssueType.OFFLINE,
+                message = "You are offline. Connect to the internet and tap Retry to load Play Store items.",
+                canRetry = true
+            )
+            _diagnosticState.value = offlineDiag
+            emitEvent(BillingUiEvent.PurchaseError(offlineDiag.message, canRetry = true, issueType = offlineDiag.type))
+            return
+        }
+
+        connectRetryCount = 0
+        if (_connectionState.value == BillingConnectionState.UNAVAILABLE) {
+            _connectionState.value = BillingConnectionState.DISCONNECTED
+        }
+        _diagnosticState.value = BillingDiagnostic()
+
+        val client = billingClient
+        if (client == null) {
+            val repo = prefsRepository
+            if (ctx != null && repo != null) {
+                initialize(ctx, repo)
+            }
+            return
+        }
+
+        if (client.isReady) {
+            _connectionState.value = BillingConnectionState.CONNECTED
+            queryProductDetails()
+            restorePurchases(isUserInitiated = false)
+        } else {
+            connectBillingClient()
+        }
+    }
+
+    fun clearTransientPurchaseState() {
+        clearPurchaseLoading()
+    }
+
+    private fun isPlayStoreInstalledAndEnabled(context: Context?): Boolean {
+        if (context == null) return true
+        return try {
+            val info = context.packageManager.getApplicationInfo("com.android.vending", 0)
+            info.enabled
+        } catch (_: PackageManager.NameNotFoundException) {
+            false
+        } catch (_: Throwable) {
+            // In plain JVM/Robolectric test environments, defer to BillingClient callbacks.
+            true
+        }
+    }
+
     private fun connectBillingClient() {
         val client = billingClient ?: return
         if (client.isReady) {
             _connectionState.value = BillingConnectionState.CONNECTED
+            _diagnosticState.value = BillingDiagnostic()
             return
         }
         if (_connectionState.value == BillingConnectionState.CONNECTING) return
@@ -206,9 +344,10 @@ object BillingManager {
                     cancelConnectTimeout()
                     when (billingResult.responseCode) {
                         BillingResponseCode.OK -> {
-                            Log.d(TAG, "BillingClient connected for ${AdConstants.PACKAGE_NAME}")
+                            Log.d(TAG, "BillingClient connected for ${effectivePackageName()}")
                             connectRetryCount = 0
                             _connectionState.value = BillingConnectionState.CONNECTED
+                            _diagnosticState.value = BillingDiagnostic()
                             queryProductDetails()
                             val notifyRestore = pendingUserRestore
                             pendingUserRestore = false
@@ -219,25 +358,25 @@ object BillingManager {
                                 pendingAction.invoke()
                             }
                         }
-                        BillingResponseCode.BILLING_UNAVAILABLE,
-                        BillingResponseCode.FEATURE_NOT_SUPPORTED -> {
-                            Log.w(
-                                TAG,
-                                "Play Billing unavailable (code=${billingResult.responseCode}): ${billingResult.debugMessage}"
-                            )
-                            _connectionState.value = BillingConnectionState.UNAVAILABLE
-                            clearAllLoadingStates()
-                            failPendingPurchaseLaunch(
-                                "Google Play Billing is unavailable on this device or preview."
-                            )
-                        }
                         else -> {
+                            val diagnostic = classifyBillingFailure(
+                                responseCode = billingResult.responseCode,
+                                debugMessage = billingResult.debugMessage,
+                                contextLabel = "Play Billing setup failed"
+                            )
+                            _diagnosticState.value = diagnostic
                             Log.w(
                                 TAG,
-                                "Billing setup failed (code=${billingResult.responseCode}): ${billingResult.debugMessage}"
+                                "Billing setup failed (code=${billingResult.responseCode}, type=${diagnostic.type}): ${billingResult.debugMessage}"
                             )
-                            _connectionState.value = BillingConnectionState.DISCONNECTED
-                            scheduleReconnect()
+                            if (diagnostic.type == BillingIssueType.PREVIEW_OR_UNSUPPORTED) {
+                                _connectionState.value = BillingConnectionState.UNAVAILABLE
+                                clearAllLoadingStates()
+                                failPendingPurchaseLaunch(diagnostic)
+                            } else {
+                                _connectionState.value = BillingConnectionState.DISCONNECTED
+                                scheduleReconnect(diagnostic)
+                            }
                         }
                     }
                 }
@@ -248,22 +387,48 @@ object BillingManager {
                     _connectionState.value = BillingConnectionState.DISCONNECTED
                     _isProductQueryLoading.value = false
                     _isRestoringPurchases.value = false
-                    scheduleReconnect()
+                    val diag = BillingDiagnostic(
+                        type = BillingIssueType.SERVICE_DISCONNECTED,
+                        message = "Google Play Store disconnected. Tap Retry to reconnect.",
+                        canRetry = true,
+                        responseCode = BillingResponseCode.SERVICE_DISCONNECTED
+                    )
+                    _diagnosticState.value = diag
+                    scheduleReconnect(diag)
                 }
             })
         } catch (e: Throwable) {
             cancelConnectTimeout()
             Log.e(TAG, "Exception starting BillingClient connection", e)
             _connectionState.value = BillingConnectionState.UNAVAILABLE
+            val diag = previewDiagnostic(e.message)
+            _diagnosticState.value = diag
             clearAllLoadingStates()
-            failPendingPurchaseLaunch("Google Play Store connection unavailable.")
+            failPendingPurchaseLaunch(diag)
         }
     }
 
-    private fun scheduleReconnect() {
-        if (connectRetryCount >= MAX_CONNECT_RETRIES) {
+    private fun scheduleReconnect(lastDiagnostic: BillingDiagnostic? = null) {
+        if (!AdManager.isOnline.value) {
+            val offlineDiag = BillingDiagnostic(
+                type = BillingIssueType.OFFLINE,
+                message = "No internet connection. Go online and tap Retry to reach Google Play.",
+                canRetry = true
+            )
+            _diagnosticState.value = offlineDiag
             clearAllLoadingStates()
-            failPendingPurchaseLaunch("Unable to connect to Google Play Store. Please try again.")
+            failPendingPurchaseLaunch(offlineDiag)
+            return
+        }
+        if (connectRetryCount >= MAX_CONNECT_RETRIES) {
+            val diag = lastDiagnostic ?: BillingDiagnostic(
+                type = BillingIssueType.SERVICE_DISCONNECTED,
+                message = "Unable to connect to Google Play Store. Check your Play Store account and tap Retry.",
+                canRetry = true
+            )
+            _diagnosticState.value = diag
+            clearAllLoadingStates()
+            failPendingPurchaseLaunch(diag)
             return
         }
         connectRetryCount++
@@ -321,8 +486,21 @@ object BillingManager {
                         }
                     }
                     _productPrices.value = updatedPrices
-                    Log.d(TAG, "Loaded ${detailsList.size} Play product details")
+                    if (detailsList.isEmpty()) {
+                        Log.w(
+                            TAG,
+                            "queryProductDetailsAsync returned 0 SKUs for ${effectivePackageName()}. Ensure all 12 SKUs are active in Google Play Console."
+                        )
+                    } else {
+                        Log.d(TAG, "Loaded ${detailsList.size} Play product details")
+                    }
                 } else {
+                    val diag = classifyBillingFailure(
+                        responseCode = billingResult.responseCode,
+                        debugMessage = billingResult.debugMessage,
+                        contextLabel = "Could not load shop prices"
+                    )
+                    _diagnosticState.value = diag
                     Log.w(
                         TAG,
                         "queryProductDetailsAsync failed (code=${billingResult.responseCode}): ${billingResult.debugMessage}"
@@ -336,8 +514,19 @@ object BillingManager {
         }
     }
 
-    fun launchPurchaseFlow(activity: Activity, productId: String) {
-        if (activity.isFinishing || activity.isDestroyed) {
+    fun launchPurchaseFlow(
+        activity: Activity,
+        productId: String,
+        knownOwnedIds: Set<String> = emptySet()
+    ) {
+        if (BillingCatalog.isItemOwned(productId, knownOwnedIds, _ownedNonConsumableIds.value)) {
+            _activePurchasingProductId.value = null
+            val title = ShopCatalog.items.firstOrNull { it.id == productId }?.title ?: productId
+            emitEvent(BillingUiEvent.PurchaseSuccess(productId, "$title is already unlocked!"))
+            return
+        }
+
+        if (!isActivitySafeForBilling(activity)) {
             _activePurchasingProductId.value = null
             emitEvent(BillingUiEvent.PurchaseError("Unable to open Play checkout from an inactive screen."))
             return
@@ -350,9 +539,35 @@ object BillingManager {
         val client = billingClient
         if (client == null || _connectionState.value == BillingConnectionState.UNAVAILABLE) {
             _activePurchasingProductId.value = null
+            val diag = if (_diagnosticState.value.type == BillingIssueType.PREVIEW_OR_UNSUPPORTED) {
+                _diagnosticState.value
+            } else {
+                previewDiagnostic()
+            }
+            _diagnosticState.value = diag
             emitEvent(
                 BillingUiEvent.PurchaseError(
-                    "Google Play Store is unavailable in this environment. Test purchases on a Play-enabled device."
+                    message = diag.message,
+                    canRetry = false,
+                    issueType = BillingIssueType.PREVIEW_OR_UNSUPPORTED
+                )
+            )
+            return
+        }
+
+        if (!AdManager.isOnline.value) {
+            _activePurchasingProductId.value = null
+            val offlineDiag = BillingDiagnostic(
+                type = BillingIssueType.OFFLINE,
+                message = "You are offline. Connect to the internet and tap Retry to purchase.",
+                canRetry = true
+            )
+            _diagnosticState.value = offlineDiag
+            emitEvent(
+                BillingUiEvent.PurchaseError(
+                    message = offlineDiag.message,
+                    canRetry = true,
+                    issueType = offlineDiag.type
                 )
             )
             return
@@ -361,10 +576,17 @@ object BillingManager {
         _activePurchasingProductId.value = productId
         schedulePurchaseFlowTimeout(productId)
 
+        val activityRef = WeakReference(activity)
         if (!client.isReady) {
             pendingPurchaseProductId = productId
             pendingPurchaseLaunch = {
-                launchPurchaseWithDetailsCheck(activity, productId)
+                val liveActivity = activityRef.get()
+                if (liveActivity != null && isActivitySafeForBilling(liveActivity)) {
+                    launchPurchaseWithDetailsCheck(liveActivity, productId)
+                } else {
+                    clearPurchaseLoading()
+                    emitEvent(BillingUiEvent.PurchaseError("Checkout screen closed before Play Store connected."))
+                }
             }
             connectBillingClient()
             return
@@ -374,6 +596,7 @@ object BillingManager {
     }
 
     private fun launchPurchaseWithDetailsCheck(activity: Activity, productId: String) {
+        val activityRef = WeakReference(activity)
         val cached = productDetailsMap[productId]
         if (cached != null) {
             launchBillingSheet(activity, cached)
@@ -383,7 +606,14 @@ object BillingManager {
         val client = billingClient
         if (client == null || !client.isReady) {
             clearPurchaseLoading()
-            emitEvent(BillingUiEvent.PurchaseError("Google Play Store connection unavailable. Please try again."))
+            val diag = BillingDiagnostic(
+                type = BillingIssueType.SERVICE_DISCONNECTED,
+                message = "Google Play Store disconnected before checkout opened. Tap Retry to reconnect.",
+                canRetry = true,
+                responseCode = BillingResponseCode.SERVICE_DISCONNECTED
+            )
+            _diagnosticState.value = diag
+            emitEvent(BillingUiEvent.PurchaseError(diag.message, canRetry = true, issueType = diag.type))
             return
         }
 
@@ -402,9 +632,18 @@ object BillingManager {
             client.queryProductDetailsAsync(params) { billingResult, queryProductDetailsResult ->
                 if (billingResult.responseCode != BillingResponseCode.OK) {
                     clearPurchaseLoading()
+                    val diag = classifyBillingFailure(
+                        responseCode = billingResult.responseCode,
+                        debugMessage = billingResult.debugMessage,
+                        contextLabel = "Could not load Play Store item details",
+                        skuId = productId
+                    )
+                    _diagnosticState.value = diag
                     emitEvent(
                         BillingUiEvent.PurchaseError(
-                            mapBillingErrorMessage(billingResult, "Could not load Play Store item details")
+                            message = diag.message,
+                            canRetry = diag.canRetry,
+                            issueType = diag.type
                         )
                     )
                     return@queryProductDetailsAsync
@@ -414,9 +653,18 @@ object BillingManager {
                     .firstOrNull { it.productId == productId }
                 if (fetched == null) {
                     clearPurchaseLoading()
+                    val diag = BillingDiagnostic(
+                        type = BillingIssueType.SKU_NOT_CONFIGURED,
+                        message = "Product '$productId' is not active in Google Play Console for ${effectivePackageName()} yet.",
+                        canRetry = true,
+                        responseCode = BillingResponseCode.ITEM_UNAVAILABLE
+                    )
+                    _diagnosticState.value = diag
                     emitEvent(
                         BillingUiEvent.PurchaseError(
-                            "Product '$productId' is not configured yet in Google Play Console."
+                            message = diag.message,
+                            canRetry = true,
+                            issueType = diag.type
                         )
                     )
                     return@queryProductDetailsAsync
@@ -428,22 +676,44 @@ object BillingManager {
                     _productPrices.value = _productPrices.value + (fetched.productId to formatted)
                 }
 
-                activity.runOnUiThread {
-                    launchBillingSheet(activity, fetched)
+                val liveActivity = activityRef.get()
+                if (liveActivity == null || !isActivitySafeForBilling(liveActivity)) {
+                    clearPurchaseLoading()
+                    return@queryProductDetailsAsync
+                }
+                try {
+                    liveActivity.runOnUiThread {
+                        launchBillingSheet(liveActivity, fetched)
+                    }
+                } catch (e: Throwable) {
+                    clearPurchaseLoading()
+                    Log.e(TAG, "Unable to dispatch Play Billing launch on UI thread", e)
                 }
             }
         } catch (e: Throwable) {
             clearPurchaseLoading()
             Log.e(TAG, "Exception fetching ProductDetails for purchase", e)
-            emitEvent(BillingUiEvent.PurchaseError("Unable to reach Google Play Store right now."))
+            val diag = BillingDiagnostic(
+                type = BillingIssueType.SERVICE_DISCONNECTED,
+                message = "Unable to reach Google Play Store right now. Tap Retry to reconnect.",
+                canRetry = true
+            )
+            _diagnosticState.value = diag
+            emitEvent(BillingUiEvent.PurchaseError(diag.message, canRetry = true, issueType = diag.type))
         }
     }
 
     private fun launchBillingSheet(activity: Activity, productDetails: ProductDetails) {
         val client = billingClient
-        if (client == null || !client.isReady || activity.isFinishing || activity.isDestroyed) {
+        if (client == null || !client.isReady || !isActivitySafeForBilling(activity)) {
             clearPurchaseLoading()
-            emitEvent(BillingUiEvent.PurchaseError("Play Store checkout could not be opened."))
+            emitEvent(
+                BillingUiEvent.PurchaseError(
+                    message = "Play Store checkout could not be opened. Tap Retry to reconnect.",
+                    canRetry = true,
+                    issueType = BillingIssueType.SERVICE_DISCONNECTED
+                )
+            )
             return
         }
 
@@ -466,28 +736,45 @@ object BillingManager {
                     BillingResponseCode.ITEM_ALREADY_OWNED -> {
                         emitEvent(
                             BillingUiEvent.PurchaseError(
-                                "You already own this item. Restoring entitlement..."
+                                message = "You already own this item. Syncing your Google Play entitlement...",
+                                canRetry = false,
+                                issueType = BillingIssueType.NONE
                             )
                         )
                         restorePurchases(isUserInitiated = true)
                     }
                     else -> {
+                        val diag = classifyBillingFailure(
+                            responseCode = launchResult.responseCode,
+                            debugMessage = launchResult.debugMessage,
+                            contextLabel = "Could not launch Play checkout",
+                            skuId = productDetails.productId
+                        )
+                        _diagnosticState.value = diag
                         emitEvent(
                             BillingUiEvent.PurchaseError(
-                                mapBillingErrorMessage(launchResult, "Could not launch Play checkout")
+                                message = diag.message,
+                                canRetry = diag.canRetry,
+                                issueType = diag.type
                             )
                         )
                     }
                 }
             } else {
-                // Sheet opened successfully; PurchasesUpdatedListener will clear _activePurchasingProductId,
-                // keep timeout only as safety net in case activity is killed without callback.
-                cancelPurchaseFlowTimeout()
+                // Sheet opened successfully; PurchasesUpdatedListener clears _activePurchasingProductId on callback,
+                // while a generous timeout protects against abnormal process/sheet termination.
+                schedulePurchaseFlowTimeout(productDetails.productId, durationMs = 60_000L)
             }
         } catch (e: Throwable) {
             clearPurchaseLoading()
             Log.e(TAG, "Exception launching Google Play Billing flow", e)
-            emitEvent(BillingUiEvent.PurchaseError("Unable to start Google Play checkout."))
+            emitEvent(
+                BillingUiEvent.PurchaseError(
+                    message = "Unable to start Google Play checkout (${e.message ?: "unexpected error"}).",
+                    canRetry = true,
+                    issueType = BillingIssueType.CHECKOUT_FAILED
+                )
+            )
         }
     }
 
@@ -496,11 +783,17 @@ object BillingManager {
         if (client == null || _connectionState.value == BillingConnectionState.UNAVAILABLE) {
             _isRestoringPurchases.value = false
             if (isUserInitiated) {
+                val diag = if (_diagnosticState.value.type == BillingIssueType.PREVIEW_OR_UNSUPPORTED) {
+                    _diagnosticState.value
+                } else {
+                    previewDiagnostic()
+                }
                 emitEvent(
                     BillingUiEvent.RestoreResult(
                         restoredCount = 0,
-                        message = "Google Play Store is unavailable in this environment.",
-                        isSuccess = false
+                        message = diag.message,
+                        isSuccess = false,
+                        canRetry = false
                     )
                 )
             }
@@ -529,8 +822,9 @@ object BillingManager {
                 emitEvent(
                     BillingUiEvent.RestoreResult(
                         restoredCount = 0,
-                        message = "Google Play Store is not connected right now.",
-                        isSuccess = false
+                        message = "Google Play Store is not connected right now. Tap Retry to reconnect.",
+                        isSuccess = false,
+                        canRetry = true
                     )
                 )
             }
@@ -549,6 +843,12 @@ object BillingManager {
                 _isRestoringPurchases.value = false
 
                 if (billingResult.responseCode != BillingResponseCode.OK) {
+                    val diag = classifyBillingFailure(
+                        responseCode = billingResult.responseCode,
+                        debugMessage = billingResult.debugMessage,
+                        contextLabel = "Failed to restore purchases"
+                    )
+                    _diagnosticState.value = diag
                     Log.w(
                         TAG,
                         "queryPurchasesAsync failed (code=${billingResult.responseCode}): ${billingResult.debugMessage}"
@@ -557,8 +857,9 @@ object BillingManager {
                         emitEvent(
                             BillingUiEvent.RestoreResult(
                                 restoredCount = 0,
-                                message = mapBillingErrorMessage(billingResult, "Failed to restore purchases"),
-                                isSuccess = false
+                                message = diag.message,
+                                isSuccess = false,
+                                canRetry = diag.canRetry
                             )
                         )
                     }
@@ -571,7 +872,7 @@ object BillingManager {
                         val msg = if (restoredCount > 0) {
                             "Restored $restoredCount active Google Play purchase(s)!"
                         } else {
-                            "No active Google Play purchases found to restore."
+                            "No active Google Play purchases found for this Google account."
                         }
                         emitEvent(
                             BillingUiEvent.RestoreResult(
@@ -591,8 +892,9 @@ object BillingManager {
                 emitEvent(
                     BillingUiEvent.RestoreResult(
                         restoredCount = 0,
-                        message = "Unable to query Google Play purchases right now.",
-                        isSuccess = false
+                        message = "Unable to query Google Play purchases right now. Tap Retry to try again.",
+                        isSuccess = false,
+                        canRetry = true
                     )
                 )
             }
@@ -655,6 +957,9 @@ object BillingManager {
                             processedCount++
 
                             if (!isRestore) {
+                                _ownedNonConsumableIds.value = BillingCatalog.expandOwnedEntitlements(
+                                    _ownedNonConsumableIds.value + productId
+                                ).intersect(BillingCatalog.NON_CONSUMABLE_PRODUCT_IDS)
                                 repo.purchaseShopItem(productId)
                                 if (BillingCatalog.grantsAdFree(productId)) {
                                     AdManager.setAdFreeUser(true)
@@ -681,9 +986,16 @@ object BillingManager {
         _pendingProductIds.value = pendingIds
 
         if (isRestore) {
-            repo.syncPlayEntitlements(activeNonConsumables)
-            val adFree = activeNonConsumables.any { BillingCatalog.grantsAdFree(it) }
+            val expanded = BillingCatalog.expandOwnedEntitlements(activeNonConsumables)
+                .intersect(BillingCatalog.NON_CONSUMABLE_PRODUCT_IDS)
+            _ownedNonConsumableIds.value = expanded
+            repo.syncPlayEntitlements(expanded)
+            val adFree = expanded.any { BillingCatalog.grantsAdFree(it) }
             AdManager.setAdFreeUser(adFree)
+        } else if (activeNonConsumables.isNotEmpty()) {
+            _ownedNonConsumableIds.value = BillingCatalog.expandOwnedEntitlements(
+                _ownedNonConsumableIds.value + activeNonConsumables
+            ).intersect(BillingCatalog.NON_CONSUMABLE_PRODUCT_IDS)
         }
 
         return processedCount
@@ -764,17 +1076,104 @@ object BillingManager {
         )
     }
 
-    private fun mapBillingErrorMessage(billingResult: BillingResult, defaultPrefix: String): String {
-        return when (billingResult.responseCode) {
-            BillingResponseCode.USER_CANCELED -> "Purchase canceled."
-            BillingResponseCode.NETWORK_ERROR -> "Network error. Check your internet connection and try again."
+    private fun effectivePackageName(): String =
+        appContext?.packageName?.takeIf { it.isNotBlank() } ?: AdConstants.PACKAGE_NAME
+
+    private fun previewDiagnostic(detail: String? = null): BillingDiagnostic = BillingDiagnostic(
+        type = BillingIssueType.PREVIEW_OR_UNSUPPORTED,
+        message = "Preview or non-Play device detected. Test purchases on a Play-enabled Android device with an Internal Testing build and License Tester account.",
+        canRetry = false,
+        responseCode = BillingResponseCode.BILLING_UNAVAILABLE,
+        debugMessage = detail
+    )
+
+    internal fun classifyBillingFailure(
+        responseCode: Int,
+        debugMessage: String?,
+        contextLabel: String,
+        skuId: String? = null,
+        isOnline: Boolean = AdManager.isOnline.value,
+        hasPlayStore: Boolean = isPlayStoreInstalledAndEnabled(appContext)
+    ): BillingDiagnostic {
+        val pkg = effectivePackageName()
+        val debugLower = debugMessage?.lowercase().orEmpty()
+        val indicatesUnsupportedDevice = !hasPlayStore ||
+            responseCode == BillingResponseCode.BILLING_UNAVAILABLE ||
+            responseCode == BillingResponseCode.FEATURE_NOT_SUPPORTED ||
+            (responseCode == BillingResponseCode.SERVICE_UNAVAILABLE && (
+                debugLower.contains("unavailable on device") ||
+                    debugLower.contains("api version is less") ||
+                    debugLower.contains("play store")
+                ))
+
+        if (indicatesUnsupportedDevice) {
+            return BillingDiagnostic(
+                type = BillingIssueType.PREVIEW_OR_UNSUPPORTED,
+                message = "Play Billing is unavailable in this preview/emulator environment (code=$responseCode). Test real purchases on a Play-enabled device via Internal Testing.",
+                canRetry = false,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
+        }
+
+        if (!isOnline || responseCode == BillingResponseCode.NETWORK_ERROR) {
+            return BillingDiagnostic(
+                type = BillingIssueType.OFFLINE,
+                message = "No internet connection. Connect online and tap Retry to reach Google Play.",
+                canRetry = true,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
+        }
+
+        return when (responseCode) {
+            BillingResponseCode.USER_CANCELED -> BillingDiagnostic(
+                type = BillingIssueType.NONE,
+                message = "Purchase canceled.",
+                canRetry = false,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
             BillingResponseCode.SERVICE_UNAVAILABLE,
-            BillingResponseCode.SERVICE_DISCONNECTED -> "Google Play Store temporarily unavailable. Please try again."
-            BillingResponseCode.BILLING_UNAVAILABLE -> "Google Play Billing is unavailable on this device."
-            BillingResponseCode.ITEM_UNAVAILABLE -> "This item is not yet available in Google Play."
-            BillingResponseCode.ITEM_ALREADY_OWNED -> "You already own this item."
-            BillingResponseCode.DEVELOPER_ERROR -> "Store product configuration mismatch. Please try again later."
-            else -> "$defaultPrefix. Please try again."
+            BillingResponseCode.SERVICE_DISCONNECTED -> BillingDiagnostic(
+                type = BillingIssueType.SERVICE_DISCONNECTED,
+                message = "Google Play connection dropped (code=$responseCode). Check your Play Store sign-in and tap Retry.",
+                canRetry = true,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
+            BillingResponseCode.ITEM_UNAVAILABLE -> BillingDiagnostic(
+                type = BillingIssueType.SKU_NOT_CONFIGURED,
+                message = if (!skuId.isNullOrBlank()) {
+                    "Product '$skuId' is not active in Google Play Console for $pkg yet."
+                } else {
+                    "This item is not active in Google Play Console for $pkg yet."
+                },
+                canRetry = true,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
+            BillingResponseCode.ITEM_ALREADY_OWNED -> BillingDiagnostic(
+                type = BillingIssueType.NONE,
+                message = "You already own this item. Syncing your entitlement...",
+                canRetry = false,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
+            BillingResponseCode.DEVELOPER_ERROR -> BillingDiagnostic(
+                type = BillingIssueType.DEVELOPER_CONFIG,
+                message = "Play Console package/signing configuration mismatch for $pkg (DEVELOPER_ERROR).",
+                canRetry = true,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
+            else -> BillingDiagnostic(
+                type = BillingIssueType.CHECKOUT_FAILED,
+                message = "$contextLabel (code=$responseCode). Tap Retry to try again.",
+                canRetry = true,
+                responseCode = responseCode,
+                debugMessage = debugMessage
+            )
         }
     }
 
@@ -784,8 +1183,14 @@ object BillingManager {
             if (_connectionState.value == BillingConnectionState.CONNECTING) {
                 Log.w(TAG, "BillingClient connection timed out after ${OPERATION_TIMEOUT_MS}ms")
                 _connectionState.value = BillingConnectionState.DISCONNECTED
+                val diag = BillingDiagnostic(
+                    type = BillingIssueType.SERVICE_DISCONNECTED,
+                    message = "Google Play Store connection timed out. Tap Retry to reconnect.",
+                    canRetry = true
+                )
+                _diagnosticState.value = diag
                 clearAllLoadingStates()
-                failPendingPurchaseLaunch("Google Play Store connection timed out. Please try again.")
+                failPendingPurchaseLaunch(diag)
             }
         }
         connectTimeoutRunnable = runnable
@@ -824,8 +1229,9 @@ object BillingManager {
                     emitEvent(
                         BillingUiEvent.RestoreResult(
                             restoredCount = 0,
-                            message = "Google Play purchase check timed out. Please try again.",
-                            isSuccess = false
+                            message = "Google Play purchase check timed out. Tap Retry to try again.",
+                            isSuccess = false,
+                            canRetry = true
                         )
                     )
                 }
@@ -840,7 +1246,10 @@ object BillingManager {
         restoreTimeoutRunnable = null
     }
 
-    private fun schedulePurchaseFlowTimeout(productId: String) {
+    private fun schedulePurchaseFlowTimeout(
+        productId: String,
+        durationMs: Long = PURCHASE_LAUNCH_TIMEOUT_MS
+    ) {
         cancelPurchaseFlowTimeout()
         val runnable = Runnable {
             if (_activePurchasingProductId.value == productId) {
@@ -848,11 +1257,23 @@ object BillingManager {
                 pendingPurchaseLaunch = null
                 pendingPurchaseProductId = null
                 _activePurchasingProductId.value = null
-                emitEvent(BillingUiEvent.PurchaseError("Google Play checkout timed out. Please try again."))
+                val diag = BillingDiagnostic(
+                    type = BillingIssueType.SERVICE_DISCONNECTED,
+                    message = "Google Play checkout timed out. Tap Retry to reconnect.",
+                    canRetry = true
+                )
+                _diagnosticState.value = diag
+                emitEvent(
+                    BillingUiEvent.PurchaseError(
+                        message = diag.message,
+                        canRetry = true,
+                        issueType = diag.type
+                    )
+                )
             }
         }
         purchaseFlowTimeoutRunnable = runnable
-        postDelayedOnMain(PURCHASE_LAUNCH_TIMEOUT_MS, runnable)
+        postDelayedOnMain(durationMs, runnable)
     }
 
     private fun cancelPurchaseFlowTimeout() {
@@ -876,12 +1297,18 @@ object BillingManager {
         _activePurchasingProductId.value = null
     }
 
-    private fun failPendingPurchaseLaunch(reason: String) {
+    private fun failPendingPurchaseLaunch(diagnostic: BillingDiagnostic) {
         if (pendingPurchaseLaunch != null || _activePurchasingProductId.value != null) {
             pendingPurchaseLaunch = null
             pendingPurchaseProductId = null
             _activePurchasingProductId.value = null
-            emitEvent(BillingUiEvent.PurchaseError(reason))
+            emitEvent(
+                BillingUiEvent.PurchaseError(
+                    message = diagnostic.message,
+                    canRetry = diagnostic.canRetry,
+                    issueType = diagnostic.type
+                )
+            )
         }
     }
 
@@ -925,5 +1352,7 @@ object BillingManager {
         _activePurchasingProductId.value = null
         _isProductQueryLoading.value = false
         _isRestoringPurchases.value = false
+        _diagnosticState.value = BillingDiagnostic()
+        _ownedNonConsumableIds.value = emptySet()
     }
 }

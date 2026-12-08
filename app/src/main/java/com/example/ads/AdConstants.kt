@@ -13,6 +13,8 @@ object AdConstants {
     // Read from BuildConfig (set via buildConfigField per build type):
     //  debug -> false (Google test ad units), release -> true (live Webtopia ad units)
     val IS_PRODUCTION: Boolean = BuildConfig.IS_PRODUCTION
+    val isReleaseMode: Boolean
+        get() = IS_PRODUCTION || !BuildConfig.DEBUG
 
     const val PACKAGE_NAME = "com.egyphs.webtopia.qrcmrm"
     const val APP_ID = "ca-app-pub-4489770480754566~9024715956"
@@ -30,16 +32,16 @@ object AdConstants {
     const val PROD_NATIVE_AD_UNIT_ID = "ca-app-pub-4489770480754566/8681101021"
 
     val REWARDED_AD_UNIT_ID: String
-        get() = if (IS_PRODUCTION) PROD_REWARDED_AD_UNIT_ID else TEST_REWARDED_AD_UNIT_ID
+        get() = if (isReleaseMode) PROD_REWARDED_AD_UNIT_ID else TEST_REWARDED_AD_UNIT_ID
 
     val INTERSTITIAL_AD_UNIT_ID: String
-        get() = if (IS_PRODUCTION) PROD_INTERSTITIAL_AD_UNIT_ID else TEST_INTERSTITIAL_AD_UNIT_ID
+        get() = if (isReleaseMode) PROD_INTERSTITIAL_AD_UNIT_ID else TEST_INTERSTITIAL_AD_UNIT_ID
 
     val BANNER_AD_UNIT_ID: String
-        get() = if (IS_PRODUCTION) PROD_BANNER_AD_UNIT_ID else TEST_BANNER_AD_UNIT_ID
+        get() = if (isReleaseMode) PROD_BANNER_AD_UNIT_ID else TEST_BANNER_AD_UNIT_ID
 
     val NATIVE_AD_UNIT_ID: String
-        get() = if (IS_PRODUCTION) PROD_NATIVE_AD_UNIT_ID else TEST_NATIVE_AD_UNIT_ID
+        get() = if (isReleaseMode) PROD_NATIVE_AD_UNIT_ID else TEST_NATIVE_AD_UNIT_ID
 
     // Frequency capping, load timeout, & cache freshness
     const val INTERSTITIAL_COOLDOWN_MS: Long = 90_000L // 90 seconds between interstitials

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -21,6 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,6 +79,7 @@ fun TempleLevelSelectScreen(
     val temple = TempleType.fromId(templeId)
     val challenges = gameViewModel.challengeRepo.getChallengesForTemple(templeId)
     val profile by gameViewModel.playerProfile.collectAsState()
+    val settings by gameViewModel.gameSettings.collectAsState()
     val progress = gameViewModel.getTempleProgress(temple)
 
     var selectedTierIndex by remember { mutableIntStateOf(0) }
@@ -124,9 +128,31 @@ fun TempleLevelSelectScreen(
                         )
                     }
                 },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                            gameViewModel.toggleMusic()
+                        },
+                        modifier = Modifier.testTag("temple_music_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (settings.musicEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                            contentDescription = if (settings.musicEnabled) "Mute Temple Music" else "Unmute Temple Music",
+                            tint = if (settings.musicEnabled) temple.themeColor else TextMuted
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = DarkSurface
                 )
+            )
+        },
+        bottomBar = {
+            BannerAdView(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
             )
         }
     ) { innerPadding ->
@@ -249,12 +275,9 @@ fun TempleLevelSelectScreen(
                 }
 
                 item {
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
                 }
             }
-
-            // Bottom Banner Ad
-            BannerAdView(modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
         }
         }
     }

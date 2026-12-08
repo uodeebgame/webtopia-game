@@ -1,0 +1,93 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Authenticated Webtopia player progress, XP, levels, badges, hint balance, equipped cosmetics, and synced permanent unlocks.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the owning player"
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Cumulative Dojo experience points"
+        },
+        "level": {
+          "type": "integer",
+          "description": "Current Ninja level derived from XP (1-100)"
+        },
+        "completedLevels": {
+          "type": "array",
+          "description": "Challenge IDs completed by the player"
+        },
+        "unlockedBadges": {
+          "type": "array",
+          "description": "Mastery badge IDs earned by the player"
+        },
+        "hintsUsed": {
+          "type": "integer",
+          "description": "Cumulative hints revealed"
+        },
+        "totalAttempts": {
+          "type": "integer",
+          "description": "Total code/quiz submission attempts"
+        },
+        "flawlessCompletions": {
+          "type": "integer",
+          "description": "Challenges solved without revealing hints"
+        },
+        "hintScrollsRemaining": {
+          "type": "integer",
+          "description": "Available hint scroll count"
+        },
+        "equippedSkinId": {
+          "type": "string",
+          "description": "Currently equipped Kai skin identifier"
+        },
+        "equippedThemeId": {
+          "type": "string",
+          "description": "Currently equipped code editor theme identifier"
+        },
+        "purchasedItemIds": {
+          "type": "array",
+          "description": "Unlocked shop & cosmetic item IDs"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp written via FieldValue.serverTimestamp()"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp written via FieldValue.serverTimestamp()"
+        }
+      },
+      "required": [
+        "userId",
+        "xp",
+        "level",
+        "completedLevels",
+        "unlockedBadges",
+        "hintsUsed",
+        "totalAttempts",
+        "flawlessCompletions",
+        "hintScrollsRemaining",
+        "equippedSkinId",
+        "equippedThemeId",
+        "purchasedItemIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/progress/{docId}": {
+      "schema": {
+        "$ref": "#/entities/UserProgress"
+      },
+      "description": "Per-user training progress snapshot document at users/{userId}/progress/profile."
+    }
+  }
+}

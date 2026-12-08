@@ -82,6 +82,7 @@ import com.example.ui.theme.TextWhite
 import com.example.ui.util.HapticHelper
 import com.example.ui.util.SoundType
 import com.example.viewmodel.GameViewModel
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.delay
 
 @Composable
@@ -105,12 +106,13 @@ fun FeedbackScreen(
     var isAdShowingOrWaiting by remember { mutableStateOf(false) }
     var isContinuing by remember { mutableStateOf(false) }
     var adUnavailableNotice by remember { mutableStateOf<String?>(null) }
+    val rewardDoubleClaimed = remember(challengeId) { AtomicBoolean(false) }
 
     LaunchedEffect(isInspectionMode) {
         animationStarted = true
         if (!isInspectionMode) {
             AdManager.refreshNetworkStatus(context)
-            AdManager.refreshExpiredAdsIfNeeded(context)
+            AdManager.ensureRewardedPreloaded(context.findActivity() ?: context)
         }
         HapticHelper.perform(haptic, settings.hapticsEnabled, HapticFeedbackType.LongPress)
     }
@@ -281,7 +283,9 @@ fun FeedbackScreen(
                                     isRewardDoubled = true
                                     isAdShowingOrWaiting = false
                                     adUnavailableNotice = null
-                                    gameViewModel.addBonusXp(earnedXp)
+                                    if (rewardDoubleClaimed.compareAndSet(false, true)) {
+                                        gameViewModel.addBonusXp(earnedXp)
+                                    }
                                 },
                                 onDismissedOrFailed = {
                                     isAdShowingOrWaiting = false

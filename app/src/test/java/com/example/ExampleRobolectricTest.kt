@@ -2,6 +2,7 @@ package com.example
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.egyphs.webtopia.qrcmrm.R
 import com.example.data.model.Currency
 import com.example.data.repository.ChallengeRepository
 import com.example.data.repository.ShopCatalog

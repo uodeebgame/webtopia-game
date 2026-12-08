@@ -35,11 +35,10 @@ data class PlayerProfile(
         }
 
     val hasUnlimitedHints: Boolean
-        get() = isMasterTrainer
+        get() = isMasterTrainer || purchasedItemIds.contains("bundle_master_trainer")
 
     val effectiveAdFree: Boolean
         get() = isAdFree ||
-            isMasterTrainer ||
-            purchasedItemIds.contains("remove_ads") ||
-            purchasedItemIds.contains("bundle_master_trainer")
+            hasUnlimitedHints ||
+            purchasedItemIds.contains("remove_ads")
 }

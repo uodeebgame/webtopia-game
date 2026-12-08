@@ -1,0 +1,90 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidStringList(val, maxItems) {
+      return val is list &&
+             val.size() <= maxItems &&
+             (val.size() == 0 || (val[0] is string && val[0].size() <= 128));
+    }
+
+    function isValidUserProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.xp is int && data.xp >= 0 && data.xp <= 10000000 &&
+             data.level is int && data.level >= 1 && data.level <= 100 &&
+             isValidStringList(data.completedLevels, 500) &&
+             isValidStringList(data.unlockedBadges, 200) &&
+             data.hintsUsed is int && data.hintsUsed >= 0 && data.hintsUsed <= 1000000 &&
+             data.totalAttempts is int && data.totalAttempts >= 0 && data.totalAttempts <= 1000000 &&
+             data.flawlessCompletions is int && data.flawlessCompletions >= 0 && data.flawlessCompletions <= 1000000 &&
+             data.hintScrollsRemaining is int && data.hintScrollsRemaining >= 0 && data.hintScrollsRemaining <= 100000 &&
+             data.equippedSkinId is string && data.equippedSkinId.size() >= 1 && data.equippedSkinId.size() <= 64 &&
+             data.equippedThemeId is string && data.equippedThemeId.size() >= 1 && data.equippedThemeId.size() <= 64 &&
+             isValidStringList(data.purchasedItemIds, 100) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/progress/{docId} {
+      allow get: if isOwner(userId) && isValidId(docId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       docId == 'profile' &&
+                       isValidId(docId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'xp', 'level', 'completedLevels', 'unlockedBadges',
+                         'hintsUsed', 'totalAttempts', 'flawlessCompletions',
+                         'hintScrollsRemaining', 'equippedSkinId', 'equippedThemeId',
+                         'purchasedItemIds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'xp', 'level', 'completedLevels', 'unlockedBadges',
+                         'hintsUsed', 'totalAttempts', 'flawlessCompletions',
+                         'hintScrollsRemaining', 'equippedSkinId', 'equippedThemeId',
+                         'purchasedItemIds', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProgress(incoming());
+
+      allow update: if isOwner(userId) &&
+                       docId == 'profile' &&
+                       isValidId(docId) &&
+                       isValidUserProgress(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'xp', 'level', 'completedLevels', 'unlockedBadges',
+                         'hintsUsed', 'totalAttempts', 'flawlessCompletions',
+                         'hintScrollsRemaining', 'equippedSkinId', 'equippedThemeId',
+                         'purchasedItemIds', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && docId == 'profile' && isValidId(docId);
+    }
+  }
+}

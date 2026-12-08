@@ -13,14 +13,23 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.billing.BillingCatalog
+import com.example.billing.BillingManager
+import com.example.data.cloud.CloudAuthManager
+import com.example.data.cloud.CloudProgressRepository
+import com.example.data.cloud.CloudSyncStatus
+import com.example.data.cloud.CloudUserProgress
 import com.example.data.model.Currency
 import com.example.data.model.GameDifficulty
 import com.example.data.model.GameSettings
 import com.example.data.model.PlayerProfile
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     name = "webtopia_prefs",
@@ -33,6 +42,74 @@ class UserPreferencesRepository(private val context: Context) {
 
     companion object {
         private const val TAG = "UserPrefsRepo"
+        private val _syncStatus = MutableStateFlow<CloudSyncStatus>(CloudSyncStatus.SignedOut)
+        val syncStatus: StateFlow<CloudSyncStatus> = _syncStatus.asStateFlow()
+
+        fun calculateLevelForXp(xp: Int): Int = when {
+            xp >= 5500 -> 5
+            xp >= 3500 -> 4
+            xp >= 2200 -> 3
+            xp >= 1200 -> 2
+            else -> 1
+        }
+
+        fun mergeLocalAndRemote(local: PlayerProfile, remote: CloudUserProgress): PlayerProfile {
+            val mergedXp = maxOf(local.xp, remote.xp.toInt().coerceAtLeast(0))
+            val mergedLevel = maxOf(
+                local.level,
+                remote.level.toInt().coerceAtLeast(1),
+                calculateLevelForXp(mergedXp)
+            )
+            val mergedCompleted = local.completedLevels + remote.completedLevels
+            val mergedBadges = local.unlockedBadges + remote.unlockedBadges
+            val mergedPurchased = BillingCatalog.expandOwnedEntitlements(
+                local.purchasedItemIds + remote.purchasedItemIds
+            )
+            val mergedMasterTrainer = mergedPurchased.contains(BillingCatalog.PRODUCT_MASTER_TRAINER) || local.isMasterTrainer
+            val mergedAdFree = mergedMasterTrainer ||
+                mergedPurchased.contains(BillingCatalog.PRODUCT_REMOVE_ADS) ||
+                local.isAdFree
+
+            val preferredSkin = when {
+                local.equippedSkinId != "skin_default" && mergedPurchased.contains(local.equippedSkinId) -> local.equippedSkinId
+                mergedPurchased.contains(remote.equippedSkinId) && remote.equippedSkinId.isNotBlank() -> remote.equippedSkinId
+                else -> "skin_default"
+            }
+            val preferredTheme = when {
+                local.equippedThemeId != "theme_cyber" && mergedPurchased.contains(local.equippedThemeId) -> local.equippedThemeId
+                mergedPurchased.contains(remote.equippedThemeId) && remote.equippedThemeId.isNotBlank() -> remote.equippedThemeId
+                else -> "theme_cyber"
+            }
+
+            return PlayerProfile(
+                xp = mergedXp,
+                level = mergedLevel,
+                completedLevels = mergedCompleted,
+                unlockedBadges = mergedBadges,
+                hintsUsed = maxOf(local.hintsUsed, remote.hintsUsed.toInt().coerceAtLeast(0)),
+                totalAttempts = maxOf(local.totalAttempts, remote.totalAttempts.toInt().coerceAtLeast(0)),
+                flawlessCompletions = maxOf(local.flawlessCompletions, remote.flawlessCompletions.toInt().coerceAtLeast(0)),
+                purchasedItemIds = mergedPurchased,
+                equippedSkinId = preferredSkin,
+                equippedThemeId = preferredTheme,
+                hintScrollsRemaining = maxOf(local.hintScrollsRemaining, remote.hintScrollsRemaining.toInt().coerceAtLeast(0)),
+                isMasterTrainer = mergedMasterTrainer,
+                isAdFree = mergedAdFree
+            )
+        }
+    }
+
+    private val cloudProgressRepo: CloudProgressRepository? by lazy {
+        if (CloudAuthManager.isFirebaseAvailable(context)) {
+            try {
+                CloudProgressRepository(context.applicationContext)
+            } catch (e: Throwable) {
+                Log.w(TAG, "CloudProgressRepository unavailable: ${e.message}")
+                null
+            }
+        } else {
+            null
+        }
     }
 
     private object Keys {
@@ -62,12 +139,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     val playerProfileFlow: Flow<PlayerProfile> = context.dataStore.data
         .catch { exception ->
-            if (exception is IOException) {
-                Log.w(TAG, "Error reading DataStore preferences, falling back to defaults", exception)
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
+            if (exception is CancellationException) throw exception
+            Log.w(TAG, "Error reading DataStore preferences, falling back to defaults", exception)
+            emit(emptyPreferences())
         }
         .map { preferences ->
             val xp = (preferences[Keys.XP] ?: 0).coerceAtLeast(0)
@@ -106,12 +180,9 @@ class UserPreferencesRepository(private val context: Context) {
 
     val gameSettingsFlow: Flow<GameSettings> = context.dataStore.data
         .catch { exception ->
-            if (exception is IOException) {
-                Log.w(TAG, "Error reading settings from DataStore, falling back to defaults", exception)
-                emit(emptyPreferences())
-            } else {
-                throw exception
-            }
+            if (exception is CancellationException) throw exception
+            Log.w(TAG, "Error reading settings from DataStore, falling back to defaults", exception)
+            emit(emptyPreferences())
         }
         .map { preferences ->
             val sound = preferences[Keys.SOUND_ENABLED] ?: true
@@ -156,8 +227,90 @@ class UserPreferencesRepository(private val context: Context) {
     private suspend fun safeEdit(block: (androidx.datastore.preferences.core.MutablePreferences) -> Unit) {
         try {
             context.dataStore.edit(block)
-        } catch (e: IOException) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
             Log.e(TAG, "Failed to persist DataStore update", e)
+        }
+    }
+
+    private suspend fun mirrorLocalProgressToCloudIfSignedIn() {
+        val uid = CloudAuthManager.currentAccount(context)?.uid?.takeIf { it.isNotBlank() } ?: return
+        val repo = cloudProgressRepo ?: return
+        _syncStatus.value = CloudSyncStatus.Syncing
+        val profile = playerProfileFlow.first()
+        val result = repo.upsertProgress(uid, profile)
+        _syncStatus.value = result.fold(
+            onSuccess = { CloudSyncStatus.Synced },
+            onFailure = { err -> CloudSyncStatus.Error(err.localizedMessage ?: "Cloud sync unavailable") }
+        )
+    }
+
+    fun markSignedOut() {
+        _syncStatus.value = CloudSyncStatus.SignedOut
+    }
+
+    suspend fun syncWithCloud(expectedUid: String): Result<Unit> {
+        val repo = cloudProgressRepo
+            ?: return Result.failure(IllegalStateException("Cloud sync unavailable"))
+        _syncStatus.value = CloudSyncStatus.Syncing
+        val fetchResult = repo.fetchRemoteProgress(expectedUid)
+        if (fetchResult.isFailure) {
+            val err = fetchResult.exceptionOrNull() ?: IllegalStateException("Sync failed")
+            _syncStatus.value = CloudSyncStatus.Error(err.localizedMessage ?: "Could not fetch cloud save")
+            return Result.failure(err)
+        }
+
+        val remote = fetchResult.getOrNull()
+        val local = playerProfileFlow.first()
+        val activePlayOwned = try {
+            BillingManager.ownedNonConsumableIds.value
+        } catch (_: Throwable) {
+            emptySet()
+        }
+        val baseProfile = if (remote == null) {
+            local
+        } else {
+            mergeLocalAndRemote(local, remote)
+        }
+        val playPreservedPurchased = BillingCatalog.expandOwnedEntitlements(
+            baseProfile.purchasedItemIds + activePlayOwned
+        )
+        val targetProfile = baseProfile.copy(
+            purchasedItemIds = playPreservedPurchased,
+            isMasterTrainer = baseProfile.isMasterTrainer ||
+                playPreservedPurchased.contains(BillingCatalog.PRODUCT_MASTER_TRAINER),
+            isAdFree = baseProfile.effectiveAdFree ||
+                playPreservedPurchased.contains(BillingCatalog.PRODUCT_REMOVE_ADS) ||
+                playPreservedPurchased.contains(BillingCatalog.PRODUCT_MASTER_TRAINER)
+        )
+        if (remote != null || activePlayOwned.any { !local.purchasedItemIds.contains(it) }) {
+            applyProfileToDataStore(targetProfile)
+        }
+
+        val pushResult = repo.upsertProgress(expectedUid, targetProfile)
+        _syncStatus.value = pushResult.fold(
+            onSuccess = { CloudSyncStatus.Synced },
+            onFailure = { err -> CloudSyncStatus.Error(err.localizedMessage ?: "Could not upload save") }
+        )
+        return pushResult
+    }
+
+    private suspend fun applyProfileToDataStore(profile: PlayerProfile) {
+        safeEdit { preferences ->
+            preferences[Keys.XP] = profile.xp
+            preferences[Keys.LEVEL] = profile.level
+            preferences[Keys.COMPLETED_LEVELS] = profile.completedLevels
+            preferences[Keys.UNLOCKED_BADGES] = profile.unlockedBadges
+            preferences[Keys.HINTS_USED] = profile.hintsUsed
+            preferences[Keys.TOTAL_ATTEMPTS] = profile.totalAttempts
+            preferences[Keys.FLAWLESS_COMPLETIONS] = profile.flawlessCompletions
+            preferences[Keys.PURCHASED_ITEMS] = profile.purchasedItemIds
+            preferences[Keys.EQUIPPED_SKIN] = profile.equippedSkinId
+            preferences[Keys.EQUIPPED_THEME] = profile.equippedThemeId
+            preferences[Keys.HINTS_REMAINING] = profile.hintScrollsRemaining
+            preferences[Keys.IS_MASTER_TRAINER] = profile.isMasterTrainer
+            preferences[Keys.IS_AD_FREE] = profile.isAdFree
         }
     }
 
@@ -204,6 +357,7 @@ class UserPreferencesRepository(private val context: Context) {
 
             preferences[Keys.UNLOCKED_BADGES] = badges
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun incrementHintCount() {
@@ -219,6 +373,7 @@ class UserPreferencesRepository(private val context: Context) {
                 }
             }
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun addHintScrolls(amount: Int) {
@@ -226,6 +381,7 @@ class UserPreferencesRepository(private val context: Context) {
             val current = preferences[Keys.HINTS_REMAINING] ?: 5
             preferences[Keys.HINTS_REMAINING] = (current + amount).coerceAtLeast(0)
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun addBonusXp(amount: Int) {
@@ -234,6 +390,7 @@ class UserPreferencesRepository(private val context: Context) {
             preferences[Keys.XP] = currentXp
             preferences[Keys.LEVEL] = calculateLevelForXp(currentXp)
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun purchaseShopItem(itemId: String) {
@@ -264,6 +421,7 @@ class UserPreferencesRepository(private val context: Context) {
                 }
             }
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     /**
@@ -294,6 +452,9 @@ class UserPreferencesRepository(private val context: Context) {
             preferences[Keys.HINTS_REMAINING] = (currentHints + perUnit * quantity.coerceAtLeast(1)).coerceAtLeast(0)
             granted = true
         }
+        if (granted) {
+            mirrorLocalProgressToCloudIfSignedIn()
+        }
         return granted
     }
 
@@ -302,12 +463,14 @@ class UserPreferencesRepository(private val context: Context) {
      * Preserves free defaults, adds active Play unlocks, and revokes refunded/removed Play unlocks.
      */
     suspend fun syncPlayEntitlements(activeNonConsumableIds: Set<String>) {
+        val expandedActive = BillingCatalog.expandOwnedEntitlements(activeNonConsumableIds)
+            .intersect(BillingCatalog.NON_CONSUMABLE_PRODUCT_IDS)
         safeEdit { preferences ->
             val currentItems = (preferences[Keys.PURCHASED_ITEMS] ?: BillingCatalog.FREE_DEFAULT_ITEMS).toMutableSet()
             // Remove Play-managed non-consumables that are no longer active, keep defaults + active Play unlocks
             currentItems.removeAll(BillingCatalog.NON_CONSUMABLE_PRODUCT_IDS)
             currentItems.addAll(BillingCatalog.FREE_DEFAULT_ITEMS)
-            currentItems.addAll(activeNonConsumableIds.intersect(BillingCatalog.NON_CONSUMABLE_PRODUCT_IDS))
+            currentItems.addAll(expandedActive)
             preferences[Keys.PURCHASED_ITEMS] = currentItems
 
             val masterTrainerOwned = currentItems.contains(BillingCatalog.PRODUCT_MASTER_TRAINER)
@@ -324,18 +487,21 @@ class UserPreferencesRepository(private val context: Context) {
                 preferences[Keys.EQUIPPED_THEME] = "theme_cyber"
             }
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun equipSkin(skinId: String) {
         safeEdit { preferences ->
             preferences[Keys.EQUIPPED_SKIN] = skinId
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun equipTheme(themeId: String) {
         safeEdit { preferences ->
             preferences[Keys.EQUIPPED_THEME] = themeId
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun setCurrency(currency: Currency) {
@@ -349,6 +515,7 @@ class UserPreferencesRepository(private val context: Context) {
             val current = preferences[Keys.TOTAL_ATTEMPTS] ?: 0
             preferences[Keys.TOTAL_ATTEMPTS] = current + 1
         }
+        mirrorLocalProgressToCloudIfSignedIn()
     }
 
     suspend fun updateSettings(
@@ -400,6 +567,11 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun resetAllProgress() {
         safeEdit { preferences ->
             preferences.clear()
+        }
+        val uid = CloudAuthManager.currentAccount(context)?.uid?.takeIf { it.isNotBlank() }
+        if (uid != null) {
+            cloudProgressRepo?.deleteRemoteProgress(uid)
+            _syncStatus.value = CloudSyncStatus.Synced
         }
     }
 }

@@ -24,6 +24,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Contrast
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.FormatListNumbered
@@ -79,6 +84,8 @@ import androidx.compose.ui.unit.sp
 import com.example.ads.AdManager
 import com.example.ads.findActivity
 import com.example.billing.BillingUiEvent
+import com.example.data.cloud.CloudAuthManager
+import com.example.data.cloud.CloudSyncStatus
 import com.example.data.model.Currency
 import com.example.data.model.GameDifficulty
 import com.example.ui.components.ResponsiveScreenContainer
@@ -109,11 +116,14 @@ fun SettingsScreen(
     val settings by gameViewModel.gameSettings.collectAsState()
     val playerProfile by gameViewModel.playerProfile.collectAsState()
     val isRestoringPurchases by gameViewModel.isRestoringPurchases.collectAsState()
+    val cloudAccount by gameViewModel.cloudAccount.collectAsState()
+    val cloudSyncStatus by gameViewModel.cloudSyncStatus.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
     var showResetDialog by remember { mutableStateOf(false) }
     var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
+    var isGoogleSignInLoading by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         gameViewModel.billingEvents.collect { event ->
@@ -205,13 +215,13 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Column {
                                     Text(
-                                        text = "Zen Ambient Music",
+                                        text = "Temple Ambient Music",
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = TextWhite
                                     )
                                     Text(
-                                        text = "Looping traditional dojo pentatonic melodies",
+                                        text = "Dynamic looping music inside Structure, Style & Logic temples",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = TextMuted
                                     )
@@ -551,7 +561,7 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "${cur.name} (${cur.symbol}) • Rate: ${cur.multiplier}x",
+                                    text = "${cur.name} (${cur.symbol})",
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (settings.selectedCurrency == cur) GoldPrimary else TextWhite,
                                     fontWeight = if (settings.selectedCurrency == cur) FontWeight.Bold else FontWeight.Normal
@@ -631,7 +641,7 @@ fun SettingsScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = "Manage personalized ad consent via Google User Messaging Platform (UMP) or review how Webtopia stores your training progress locally.",
+                            text = "Manage personalized ad consent via Google User Messaging Platform (UMP) or review how Webtopia stores local and optional cloud training progress.",
                             style = MaterialTheme.typography.bodySmall,
                             color = TextMuted
                         )
@@ -802,6 +812,222 @@ fun SettingsScreen(
                     }
                 }
 
+                // Cloud Progress Sync (Google Sign-In + Firestore)
+                Text(
+                    text = "☁️ Cloud Progress Sync",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = GoldPrimary
+                )
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(
+                            1.dp,
+                            if (cloudAccount != null) EmeraldSuccess.copy(alpha = 0.55f) else NinjaCyan.copy(alpha = 0.35f),
+                            RoundedCornerShape(14.dp)
+                        )
+                        .testTag("cloud_sync_card"),
+                    colors = CardDefaults.cardColors(containerColor = DarkSurface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        val activeAccount = cloudAccount
+                        if (activeAccount == null) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudOff,
+                                    contentDescription = "Local Save Mode",
+                                    tint = TextMuted,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Text(
+                                    text = "Progress saves automatically on this device. Sign in with Google to back up XP, levels, badges, and cosmetics to Cloud Firestore.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextMuted
+                                )
+                            }
+
+                            Button(
+                                onClick = {
+                                    HapticHelper.perform(haptic, settings.hapticsEnabled)
+                                    gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                    val activity = if (isInspectionMode) null else context.findActivity()
+                                    if (activity == null) {
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("Google Sign-In requires an active device screen.")
+                                        }
+                                        return@Button
+                                    }
+                                    isGoogleSignInLoading = true
+                                    CloudAuthManager.onGoogleSignInClicked(
+                                        activity = activity,
+                                        scope = coroutineScope,
+                                        onAuthSuccess = { uid ->
+                                            isGoogleSignInLoading = false
+                                            gameViewModel.syncCloudNow(uid)
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar("Signed in with Google. Syncing Dojo progress...")
+                                            }
+                                        },
+                                        onAuthCancelled = {
+                                            isGoogleSignInLoading = false
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar("Google Sign-In cancelled.")
+                                            }
+                                        },
+                                        onAuthError = { message ->
+                                            isGoogleSignInLoading = false
+                                            coroutineScope.launch {
+                                                snackbarHostState.showSnackbar(message)
+                                            }
+                                        }
+                                    )
+                                },
+                                enabled = !isGoogleSignInLoading,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("google_sign_in_button"),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = GoldPrimary,
+                                    contentColor = TextDark
+                                ),
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                if (isGoogleSignInLoading) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp,
+                                        color = TextDark
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Signing in...", fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.AccountCircle,
+                                        contentDescription = "Sign in with Google",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Sign in with Google",
+                                        fontWeight = FontWeight.Bold,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        } else {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = when (cloudSyncStatus) {
+                                        is CloudSyncStatus.Synced -> Icons.Default.CloudDone
+                                        is CloudSyncStatus.Syncing -> Icons.Default.CloudSync
+                                        else -> Icons.Default.AccountCircle
+                                    },
+                                    contentDescription = "Cloud Account",
+                                    tint = if (cloudSyncStatus is CloudSyncStatus.Error) RubyError else EmeraldSuccess,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = activeAccount.displayName?.takeIf { it.isNotBlank() }
+                                            ?: activeAccount.email?.takeIf { it.isNotBlank() }
+                                            ?: "Google Shinobi Account",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = TextWhite,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = when (val status = cloudSyncStatus) {
+                                            CloudSyncStatus.Syncing -> "Syncing Dojo save with Cloud Firestore..."
+                                            CloudSyncStatus.Synced -> "Cloud backup up to date ✓"
+                                            is CloudSyncStatus.Error -> status.message
+                                            CloudSyncStatus.SignedOut -> "Connected"
+                                        },
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (cloudSyncStatus is CloudSyncStatus.Error) RubyError else EmeraldSuccess
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        HapticHelper.perform(haptic, settings.hapticsEnabled)
+                                        gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                        gameViewModel.syncCloudNow()
+                                    },
+                                    enabled = cloudSyncStatus != CloudSyncStatus.Syncing,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("cloud_sync_now_button"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, NinjaCyan.copy(alpha = 0.7f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = NinjaCyan)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.CloudSync,
+                                        contentDescription = "Sync Now",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Sync Now", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        HapticHelper.perform(haptic, settings.hapticsEnabled)
+                                        gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                        CloudAuthManager.signOut(
+                                            context = context,
+                                            scope = coroutineScope,
+                                            onSignOutComplete = {
+                                                coroutineScope.launch {
+                                                    snackbarHostState.showSnackbar("Signed out. Local save kept on device.")
+                                                }
+                                            }
+                                        )
+                                    },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .defaultMinSize(minHeight = 48.dp)
+                                        .testTag("google_sign_out_button"),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, RubyError.copy(alpha = 0.6f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(contentColor = RubyError)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                                        contentDescription = "Sign Out",
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("Sign Out", fontWeight = FontWeight.Bold, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
+                }
+
                 // Data & Progress
                 Text(
                     text = "💾 Save Data",
@@ -871,7 +1097,7 @@ fun SettingsScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "• On-Device Progress Storage: Your XP, completed temple challenges, unlocked mastery badges, and display/audio preferences are stored locally on your device using Android Jetpack DataStore.",
+                        text = "• Unified Local & Cloud Progress Storage: Your XP, completed temple challenges, unlocked mastery badges, and display/audio preferences always save locally via Android Jetpack DataStore. When you sign in with Google, progress also syncs securely to your private Cloud Firestore profile.",
                         color = TextWhite,
                         fontSize = 13.sp,
                         lineHeight = 19.sp
@@ -883,7 +1109,7 @@ fun SettingsScreen(
                         lineHeight = 19.sp
                     )
                     Text(
-                        text = "• No Account Required: Webtopia does not collect personal names, emails, or device contacts.",
+                        text = "• Optional Sign-In & Store Purchases: Offline play requires no account. Google Play in-app unlocks restore automatically for your Google Play account via Google Play Billing.",
                         color = TextMuted,
                         fontSize = 13.sp,
                         lineHeight = 19.sp

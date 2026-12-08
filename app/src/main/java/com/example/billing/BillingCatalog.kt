@@ -25,6 +25,10 @@ object BillingCatalog {
 
     val FREE_DEFAULT_ITEMS: Set<String> = setOf("skin_default", "theme_cyber")
 
+    val BUNDLE_INCLUDED_ITEMS: Map<String, Set<String>> = mapOf(
+        PRODUCT_MASTER_TRAINER to setOf(PRODUCT_REMOVE_ADS)
+    )
+
     val NON_CONSUMABLE_PRODUCT_IDS: Set<String> = setOf(
         PRODUCT_DLC_REACT,
         PRODUCT_DLC_NODE,
@@ -59,6 +63,32 @@ object BillingCatalog {
 
     fun grantsAdFree(productId: String): Boolean = AD_FREE_PRODUCT_IDS.contains(productId)
 
+    fun expandOwnedEntitlements(baseOwnedIds: Set<String>): Set<String> {
+        val expanded = (baseOwnedIds + FREE_DEFAULT_ITEMS).toMutableSet()
+        baseOwnedIds.forEach { ownedId ->
+            BUNDLE_INCLUDED_ITEMS[ownedId]?.let { expanded.addAll(it) }
+        }
+        return expanded
+    }
+
+    fun isItemOwned(
+        itemId: String,
+        profilePurchasedIds: Set<String>,
+        livePlayOwnedIds: Set<String> = emptySet(),
+        isMasterTrainer: Boolean = false,
+        isAdFree: Boolean = false
+    ): Boolean {
+        if (isConsumable(itemId)) return false
+        if (FREE_DEFAULT_ITEMS.contains(itemId)) return true
+        val combined = buildSet {
+            addAll(profilePurchasedIds)
+            addAll(livePlayOwnedIds)
+            if (isMasterTrainer) add(PRODUCT_MASTER_TRAINER)
+            if (isAdFree) add(PRODUCT_REMOVE_ADS)
+        }
+        return expandOwnedEntitlements(combined).contains(itemId)
+    }
+
     fun hintScrollsPerUnit(productId: String): Int = when (productId) {
         PRODUCT_HINTS_10 -> 10
         else -> 0
@@ -79,13 +109,8 @@ object BillingCatalog {
             return ShopDisplayPrice(text = storeFormatted, isStorePrice = true, isFallback = false)
         }
         val fallback = fallbackCurrency.formatPrice(item.basePriceUsd)
-        val suffix = when {
-            isInspectionMode -> " (Preview)"
-            isOfflineOrUnavailable -> " (Offline Est.)"
-            else -> " (Est.)"
-        }
         return ShopDisplayPrice(
-            text = "$fallback$suffix",
+            text = fallback,
             isStorePrice = false,
             isFallback = true
         )

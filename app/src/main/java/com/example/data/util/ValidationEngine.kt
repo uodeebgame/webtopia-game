@@ -13,6 +13,19 @@ data class LiveCheckSummary(
 
 object ValidationEngine {
 
+    private fun normalizeSmartQuotes(input: String): String {
+        if (input.isEmpty()) return input
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            when (ch) {
+                '\u201C', '\u201D', '\u201E', '\u00AB', '\u00BB', '\u2033' -> sb.append('"')
+                '\u2018', '\u2019', '\u201A', '\u2032' -> sb.append('\'')
+                else -> sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
     fun getLiveCheckSummary(userCode: String, challenge: Challenge): LiveCheckSummary {
         val total = challenge.validationRules.size.coerceAtLeast(1)
         if (userCode.trim().isEmpty()) {
@@ -72,7 +85,8 @@ object ValidationEngine {
     }
 
     fun validateCode(userCode: String, challenge: Challenge): ValidationResult {
-        val trimmedCode = userCode.trim()
+        val sanitizedCode = normalizeSmartQuotes(userCode)
+        val trimmedCode = sanitizedCode.trim()
         if (trimmedCode.isEmpty()) {
             val emptyRules = if (challenge.validationRules.isNotEmpty()) {
                 challenge.validationRules.map {
@@ -102,10 +116,10 @@ object ValidationEngine {
                 if (nextRule != null && nextRule.startsWith("OR ")) {
                     val token1 = rule.removePrefix("Contains ").trim()
                     val token2 = nextRule.removePrefix("OR Contains ").trim()
-                    val pass1 = codeContainsToken(userCode, token1)
-                    val pass2 = codeContainsToken(userCode, token2)
+                    val pass1 = codeContainsToken(sanitizedCode, token1)
+                    val pass2 = codeContainsToken(sanitizedCode, token2)
                     val passEither = pass1 || pass2
-                    val errLine = if (passEither) null else findSuggestedFixLine(userCode, token1, challenge)
+                    val errLine = if (passEither) null else findSuggestedFixLine(sanitizedCode, token1, challenge)
 
                     statuses.add(
                         ValidationRuleStatus(
@@ -120,7 +134,7 @@ object ValidationEngine {
                     continue
                 }
 
-                val status = evaluateSingleRule(userCode, rule, challenge)
+                val status = evaluateSingleRule(sanitizedCode, rule, challenge)
                 statuses.add(status)
                 if (!status.isPassed) {
                     allPassed = false
@@ -128,8 +142,8 @@ object ValidationEngine {
                 index++
             }
         } else if (challenge.answer.isNotBlank()) {
-            val pass = codeContainsToken(userCode, challenge.answer)
-            val errLine = if (pass) null else findSuggestedFixLine(userCode, challenge.answer, challenge)
+            val pass = codeContainsToken(sanitizedCode, challenge.answer)
+            val errLine = if (pass) null else findSuggestedFixLine(sanitizedCode, challenge.answer, challenge)
             statuses.add(
                 ValidationRuleStatus(
                     ruleDescription = "Contains answer token",
@@ -140,10 +154,10 @@ object ValidationEngine {
             )
             allPassed = pass
         } else if (challenge.correctCode.isNotBlank()) {
-            val normUser = normalizeCode(userCode)
+            val normUser = normalizeCode(sanitizedCode)
             val normCorrect = normalizeCode(challenge.correctCode)
             val pass = normUser.contains(normCorrect) || isFuzzyMatch(normUser, normCorrect)
-            val errLine = if (pass) null else findFirstDiffLine(userCode, challenge.correctCode)
+            val errLine = if (pass) null else findFirstDiffLine(sanitizedCode, challenge.correctCode)
             statuses.add(
                 ValidationRuleStatus(
                     ruleDescription = "Matches required code structure",
@@ -234,7 +248,7 @@ object ValidationEngine {
                 ValidationRuleStatus(
                     ruleDescription = rule,
                     isPassed = passed,
-                    feedback = if (passed) "Tags properly nested." else nestingIssue!!.message,
+                    feedback = if (passed) "Tags properly nested." else (nestingIssue?.message ?: "Tag nesting error."),
                     errorLine = nestingIssue?.line
                 )
             }
@@ -263,7 +277,7 @@ object ValidationEngine {
     }
 
     private fun normalizeCode(code: String): String {
-        return code
+        return normalizeSmartQuotes(code)
             .replace("\\r\\n".toRegex(), "\n")
             .replace("\\s+".toRegex(), " ")
             .replace("\\s*([=,;{}():>+~])\\s*".toRegex(), "$1")

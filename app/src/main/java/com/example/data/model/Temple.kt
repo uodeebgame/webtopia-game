@@ -1,6 +1,7 @@
 package com.example.data.model
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.RawRes
 import androidx.compose.ui.graphics.Color
 import com.egyphs.webtopia.qrcmrm.R
 import com.example.ui.theme.CssBlue
@@ -14,7 +15,8 @@ enum class TempleType(
     val shrineName: String,
     val themeColor: Color,
     val bossTitle: String,
-    @DrawableRes val imageRes: Int
+    @DrawableRes val imageRes: Int,
+    @RawRes val bgmRes: Int
 ) {
     HTML(
         id = "html",
@@ -23,7 +25,8 @@ enum class TempleType(
         shrineName = "Structure Shrine",
         themeColor = HtmlOrange,
         bossTitle = "The Dark Bug Siege",
-        imageRes = R.drawable.img_temple_html
+        imageRes = R.drawable.img_temple_html,
+        bgmRes = R.raw.bgm_temple_structure
     ),
     CSS(
         id = "css",
@@ -32,7 +35,8 @@ enum class TempleType(
         shrineName = "Style Sanctuary",
         themeColor = CssBlue,
         bossTitle = "The Bugged Transformation",
-        imageRes = R.drawable.img_temple_css
+        imageRes = R.drawable.img_temple_css,
+        bgmRes = R.raw.bgm_temple_style
     ),
     JAVASCRIPT(
         id = "javascript",
@@ -41,7 +45,8 @@ enum class TempleType(
         shrineName = "Logic Labyrinth",
         themeColor = JsYellow,
         bossTitle = "The Debugged Destiny",
-        imageRes = R.drawable.img_temple_js
+        imageRes = R.drawable.img_temple_js,
+        bgmRes = R.raw.bgm_temple_logic
     );
 
     companion object {
