@@ -1,11 +1,16 @@
 package com.example.ui.util
 
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.os.Build
 import android.util.Log
+import androidx.annotation.RawRes
+import com.example.data.model.TempleType
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.PI
 import kotlin.math.exp
@@ -24,22 +29,40 @@ enum class SoundType {
 object SoundManager {
     private const val TAG = "SoundManager"
     private const val SAMPLE_RATE = 22050
-    private val sfxExecutor = Executors.newCachedThreadPool()
+    private const val BGM_VOLUME = 0.42f
+
+    private val sfxExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "WebtopiaSFXThread").apply { isDaemon = true }
+    }
+
+    private val bgmLock = Any()
+    private var storedAppContext: Context? = null
+    private var bgmPlayer: MediaPlayer? = null
+    private var currentTemple: TempleType? = null
+    private var activeBgmResId: Int? = null
+    private var isPrepared: Boolean = false
+    private var isPreparing: Boolean = false
+    private var prepareGeneration: Int = 0
 
     @Volatile
-    private var isMusicRunning = false
-    @Volatile
-    private var isMusicPaused = false
-    private var musicThread: Thread? = null
-    private var musicTrack: AudioTrack? = null
+    private var isMusicEnabledSetting: Boolean = true
 
-    // Cache pre-generated SFX buffers to ensure zero latency
-    private val sfxCache = mutableMapOf<SoundType, ShortArray>()
+    @Volatile
+    private var isAppForeground: Boolean = true
+
+    @Volatile
+    private var isFullScreenAdShowing: Boolean = false
+
+    @Volatile
+    private var isModalDialogVisible: Boolean = false
+
+    // Thread-safe cache of pre-generated SFX buffers to ensure zero latency
+    private val sfxCache = ConcurrentHashMap<SoundType, ShortArray>()
 
     init {
         try {
             generateSfxCache()
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.w(TAG, "Failed to pre-cache SFX: ${e.message}")
         }
     }
@@ -56,22 +79,26 @@ object SoundManager {
 
     fun playSound(type: SoundType, enabled: Boolean) {
         if (!enabled) return
-        sfxExecutor.execute {
-            try {
-                val buffer = sfxCache[type] ?: when (type) {
-                    SoundType.BUTTON_CLICK -> generateButtonClick()
-                    SoundType.HINT_REVEAL -> generateHintReveal()
-                    SoundType.SUCCESS_FANFARE -> generateSuccessFanfare()
-                    SoundType.ERROR_BUZZ -> generateErrorBuzz()
-                    SoundType.LEVEL_UNLOCK -> generateLevelUnlock()
-                    SoundType.BOSS_ATTACK -> generateBossAttack()
-                    SoundType.PURCHASE_SUCCESS -> generatePurchaseSuccess()
-                }
+        try {
+            sfxExecutor.execute {
+                try {
+                    val buffer = sfxCache[type] ?: when (type) {
+                        SoundType.BUTTON_CLICK -> generateButtonClick()
+                        SoundType.HINT_REVEAL -> generateHintReveal()
+                        SoundType.SUCCESS_FANFARE -> generateSuccessFanfare()
+                        SoundType.ERROR_BUZZ -> generateErrorBuzz()
+                        SoundType.LEVEL_UNLOCK -> generateLevelUnlock()
+                        SoundType.BOSS_ATTACK -> generateBossAttack()
+                        SoundType.PURCHASE_SUCCESS -> generatePurchaseSuccess()
+                    }
 
-                playBuffer(buffer)
-            } catch (e: Exception) {
-                Log.w(TAG, "Error playing sound effect: ${e.message}")
+                    playBuffer(buffer)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Error playing sound effect: ${e.message}")
+                }
             }
+        } catch (e: Throwable) {
+            Log.w(TAG, "Unable to schedule SFX playback: ${e.message}")
         }
     }
 
@@ -83,6 +110,7 @@ object SoundManager {
                 AudioFormat.CHANNEL_OUT_MONO,
                 AudioFormat.ENCODING_PCM_16BIT
             )
+            if (minBuf <= 0) return
             val bufSize = buffer.size.coerceAtLeast(minBuf)
 
             track = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -115,155 +143,313 @@ object SoundManager {
                 )
             }
 
+            if (track.state != AudioTrack.STATE_INITIALIZED) {
+                return
+            }
+
             track.write(buffer, 0, buffer.size)
             track.play()
 
             // Calculate duration in ms
             val durationMs = (buffer.size * 1000L) / SAMPLE_RATE
             Thread.sleep(durationMs + 40)
-        } catch (e: Exception) {
-            // Ignored on headless test runners
+        } catch (_: Throwable) {
+            // Ignored on headless/restricted audio devices
         } finally {
             try {
-                track?.stop()
+                if (track?.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                    track.stop()
+                }
                 track?.release()
-            } catch (_: Exception) {}
+            } catch (_: Throwable) {}
         }
     }
 
-    // ==========================================
-    // BACKGROUND MUSIC (BGM) SYNTHESIZER
-    // ==========================================
-    fun startMusic(enabled: Boolean) {
-        if (!enabled) {
-            stopMusic()
-            return
-        }
-        if (isMusicRunning) {
-            isMusicPaused = false
-            return
-        }
+    // ====================================================
+    // TEMPLE BACKGROUND MUSIC (ON-DEMAND MEDIAPLAYER)
+    // ====================================================
 
-        isMusicRunning = true
-        isMusicPaused = false
+    @RawRes
+    fun resolveBgmResForTemple(temple: TempleType): Int = temple.bgmRes
 
-        musicThread = Thread {
-            try {
-                val minBuf = AudioTrack.getMinBufferSize(
-                    SAMPLE_RATE,
-                    AudioFormat.CHANNEL_OUT_MONO,
-                    AudioFormat.ENCODING_PCM_16BIT
-                )
-                val bufferSize = minBuf.coerceAtLeast(SAMPLE_RATE / 4)
+    fun canPlayTempleBgm(): Boolean = synchronized(bgmLock) { shouldPlayLocked() }
 
-                musicTrack = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                    AudioTrack.Builder()
-                        .setAudioAttributes(
-                            AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_GAME)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-                                .build()
-                        )
-                        .setAudioFormat(
-                            AudioFormat.Builder()
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                                .setSampleRate(SAMPLE_RATE)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .build()
-                        )
-                        .setBufferSizeInBytes(bufferSize * 2)
-                        .setTransferMode(AudioTrack.MODE_STREAM)
-                        .build()
-                } else {
-                    @Suppress("DEPRECATION")
-                    AudioTrack(
-                        AudioManager.STREAM_MUSIC,
-                        SAMPLE_RATE,
-                        AudioFormat.CHANNEL_OUT_MONO,
-                        AudioFormat.ENCODING_PCM_16BIT,
-                        bufferSize * 2,
-                        AudioTrack.MODE_STREAM
-                    )
-                }
+    private fun shouldPlayLocked(): Boolean {
+        return currentTemple != null &&
+            isMusicEnabledSetting &&
+            isAppForeground &&
+            !isFullScreenAdShowing &&
+            !isModalDialogVisible
+    }
 
-                musicTrack?.play()
+    fun enterTemple(context: Context, temple: TempleType, musicEnabled: Boolean) {
+        synchronized(bgmLock) {
+            storedAppContext = context.applicationContext
+            isMusicEnabledSetting = musicEnabled
 
-                // Generate Zen / Ninja Pentatonic Melodic Sequence (16-beat loop)
-                // Notes in D-minor Pentatonic: D4, F4, G4, A4, C5, D5
-                val notes = doubleArrayOf(
-                    293.66, 0.0, 349.23, 392.00,
-                    440.00, 0.0, 523.25, 440.00,
-                    392.00, 349.23, 293.66, 0.0,
-                    440.00, 523.25, 587.33, 440.00
-                )
-                val beatDuration = 0.35 // seconds per beat
-                val samplesPerBeat = (SAMPLE_RATE * beatDuration).toInt()
-                val chunk = ShortArray(samplesPerBeat)
-
-                var beatIndex = 0
-
-                while (isMusicRunning) {
-                    if (isMusicPaused) {
-                        Thread.sleep(100)
-                        continue
-                    }
-
-                    val freq = notes[beatIndex % notes.size]
-                    val droneFreq = 146.83 // Low D3 ambient drone
-
-                    for (i in chunk.indices) {
-                        val t = i.toDouble() / SAMPLE_RATE
-                        // Pluck envelope for melody note
-                        val env = if (freq > 0.0) exp(-4.0 * t / beatDuration) else 0.0
-                        val melody = if (freq > 0.0) sin(2.0 * PI * freq * t) * env * 0.35 else 0.0
-
-                        // Soft warm ambient drone harmonic
-                        val drone = (sin(2.0 * PI * droneFreq * t) * 0.08 + sin(2.0 * PI * droneFreq * 2 * t) * 0.04)
-
-                        // Combined sample with soft clipping
-                        val combined = (melody + drone) * 0.7
-                        chunk[i] = (combined.coerceIn(-0.95, 0.95) * 32767.0).toInt().toShort()
-                    }
-
-                    musicTrack?.write(chunk, 0, chunk.size)
-                    beatIndex++
-                }
-            } catch (e: Exception) {
-                Log.w(TAG, "Music engine paused/interrupted: ${e.message}")
-            } finally {
-                try {
-                    musicTrack?.stop()
-                    musicTrack?.release()
-                } catch (_: Exception) {}
-                musicTrack = null
+            if (currentTemple != null && currentTemple != temple) {
+                // Switching temples: stop and release previous player first
+                releaseBgmPlayerLocked()
             }
-        }.apply {
-            isDaemon = true
-            name = "WebtopiaBGMThread"
-            start()
+            currentTemple = temple
+
+            if (!isMusicEnabledSetting) {
+                releaseBgmPlayerLocked()
+                return
+            }
+
+            syncPlaybackStateLocked(context.applicationContext)
         }
     }
 
-    fun pauseMusic() {
-        isMusicPaused = true
+    fun leaveTemple() {
+        synchronized(bgmLock) {
+            currentTemple = null
+            releaseBgmPlayerLocked()
+        }
     }
 
-    fun resumeMusic(enabled: Boolean) {
-        if (!enabled) return
-        if (!isMusicRunning || musicThread == null || !musicThread!!.isAlive) {
-            startMusic(enabled)
-        } else {
-            isMusicPaused = false
+    fun setMusicEnabled(context: Context?, enabled: Boolean) {
+        synchronized(bgmLock) {
+            if (context != null) {
+                storedAppContext = context.applicationContext
+            }
+            isMusicEnabledSetting = enabled
+            if (!enabled) {
+                releaseBgmPlayerLocked()
+            } else {
+                syncPlaybackStateLocked(context?.applicationContext ?: storedAppContext)
+            }
+        }
+    }
+
+    fun onActivityStarted(context: Context, musicEnabled: Boolean) {
+        synchronized(bgmLock) {
+            storedAppContext = context.applicationContext
+            isAppForeground = true
+            isMusicEnabledSetting = musicEnabled
+            syncPlaybackStateLocked(context.applicationContext)
+        }
+    }
+
+    fun onActivityResumed(context: Context, musicEnabled: Boolean) {
+        synchronized(bgmLock) {
+            storedAppContext = context.applicationContext
+            isAppForeground = true
+            isMusicEnabledSetting = musicEnabled
+            syncPlaybackStateLocked(context.applicationContext)
+        }
+    }
+
+    fun onActivityPaused() {
+        synchronized(bgmLock) {
+            isAppForeground = false
+            pauseIfPlayingLocked()
+        }
+    }
+
+    fun onActivityStopped() {
+        synchronized(bgmLock) {
+            isAppForeground = false
+            pauseIfPlayingLocked()
+        }
+    }
+
+    fun setFullScreenAdShowing(context: Context?, showing: Boolean) {
+        synchronized(bgmLock) {
+            if (context != null) {
+                storedAppContext = context.applicationContext
+            }
+            isFullScreenAdShowing = showing
+            syncPlaybackStateLocked(context?.applicationContext ?: storedAppContext)
+        }
+    }
+
+    fun setModalDialogVisible(context: Context?, visible: Boolean) {
+        synchronized(bgmLock) {
+            if (context != null) {
+                storedAppContext = context.applicationContext
+            }
+            isModalDialogVisible = visible
+            syncPlaybackStateLocked(context?.applicationContext ?: storedAppContext)
         }
     }
 
     fun stopMusic() {
-        isMusicRunning = false
-        isMusicPaused = false
+        leaveTemple()
+    }
+
+    private fun syncPlaybackStateLocked(appContext: Context?) {
+        val temple = currentTemple
+        if (temple == null || !isMusicEnabledSetting) {
+            releaseBgmPlayerLocked()
+            return
+        }
+
+        if (!shouldPlayLocked()) {
+            pauseIfPlayingLocked()
+            return
+        }
+
+        val targetResId = temple.bgmRes
+        val existingPlayer = bgmPlayer
+        if (existingPlayer != null && activeBgmResId == targetResId) {
+            if (isPrepared) {
+                try {
+                    if (!existingPlayer.isPlaying) {
+                        existingPlayer.start()
+                    }
+                } catch (e: Throwable) {
+                    Log.w(TAG, "Unable to resume existing BGM player safely: ${e.message}")
+                    releaseBgmPlayerLocked()
+                    if (appContext != null) {
+                        prepareAndStartTempleLocked(appContext, temple)
+                    }
+                }
+            }
+            return
+        }
+
+        releaseBgmPlayerLocked()
+        if (appContext != null) {
+            prepareAndStartTempleLocked(appContext, temple)
+        }
+    }
+
+    private fun prepareAndStartTempleLocked(appContext: Context, temple: TempleType) {
+        val resId = temple.bgmRes
+        val generation = ++prepareGeneration
+        var player: MediaPlayer? = null
+        var afd: android.content.res.AssetFileDescriptor? = null
         try {
-            musicThread?.interrupt()
-        } catch (_: Exception) {}
-        musicThread = null
+            afd = appContext.resources.openRawResourceFd(resId) ?: return
+            player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_GAME)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                        .build()
+                )
+                isLooping = true
+                setVolume(BGM_VOLUME, BGM_VOLUME)
+                setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
+
+                setOnPreparedListener { preparedPlayer ->
+                    synchronized(bgmLock) {
+                        if (generation != prepareGeneration || preparedPlayer !== bgmPlayer) {
+                            safelyReleasePlayer(preparedPlayer)
+                            return@synchronized
+                        }
+                        isPrepared = true
+                        isPreparing = false
+                        if (shouldPlayLocked()) {
+                            try {
+                                preparedPlayer.start()
+                            } catch (e: Throwable) {
+                                Log.w(TAG, "Error starting prepared BGM player: ${e.message}")
+                                releaseBgmPlayerLocked()
+                            }
+                        }
+                    }
+                }
+
+                setOnErrorListener { errorPlayer, what, extra ->
+                    Log.w(TAG, "MediaPlayer BGM error (what=$what, extra=$extra)")
+                    synchronized(bgmLock) {
+                        if (errorPlayer === bgmPlayer) {
+                            releaseBgmPlayerLocked()
+                        } else {
+                            safelyReleasePlayer(errorPlayer)
+                        }
+                    }
+                    true
+                }
+            }
+
+            bgmPlayer = player
+            activeBgmResId = resId
+            isPrepared = false
+            isPreparing = true
+            player.prepareAsync()
+        } catch (e: Throwable) {
+            Log.w(TAG, "Failed to load temple BGM on demand for ${temple.id}: ${e.message}")
+            safelyReleasePlayer(player)
+            if (bgmPlayer === player) {
+                bgmPlayer = null
+                activeBgmResId = null
+                isPrepared = false
+                isPreparing = false
+            }
+        } finally {
+            try {
+                afd?.close()
+            } catch (_: Throwable) {}
+        }
+    }
+
+    private fun pauseIfPlayingLocked() {
+        val player = bgmPlayer ?: return
+        if (!isPrepared) return
+        try {
+            if (player.isPlaying) {
+                player.pause()
+            }
+        } catch (e: Throwable) {
+            Log.w(TAG, "Unable to pause BGM cleanly: ${e.message}")
+            releaseBgmPlayerLocked()
+        }
+    }
+
+    private fun releaseBgmPlayerLocked() {
+        prepareGeneration++
+        val player = bgmPlayer
+        bgmPlayer = null
+        activeBgmResId = null
+        isPrepared = false
+        isPreparing = false
+        safelyReleasePlayer(player)
+    }
+
+    private fun safelyReleasePlayer(player: MediaPlayer?) {
+        if (player == null) return
+        try {
+            if (player.isPlaying) {
+                player.stop()
+            }
+        } catch (_: Throwable) {
+            // Ignore IllegalStateException if player was not started/prepared
+        }
+        try {
+            player.reset()
+        } catch (_: Throwable) {}
+        try {
+            player.release()
+        } catch (_: Throwable) {}
+    }
+
+    // Testing & diagnostic helpers
+    fun getActiveTempleForTesting(): TempleType? = synchronized(bgmLock) { currentTemple }
+
+    fun getActiveBgmResIdForTesting(): Int? = synchronized(bgmLock) { activeBgmResId }
+
+    fun isPlayerAllocatedForTesting(): Boolean = synchronized(bgmLock) { bgmPlayer != null }
+
+    fun setTempleForTesting(temple: TempleType?) {
+        synchronized(bgmLock) {
+            currentTemple = temple
+        }
+    }
+
+    fun resetForTesting() {
+        synchronized(bgmLock) {
+            currentTemple = null
+            storedAppContext = null
+            isMusicEnabledSetting = true
+            isAppForeground = true
+            isFullScreenAdShowing = false
+            isModalDialogVisible = false
+            releaseBgmPlayerLocked()
+        }
     }
 
     // ==========================================

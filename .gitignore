@@ -21,3 +21,6 @@ debug.keystore
 my-upload-key.jks
 keystore.properties
 .env
+
+# Firebase emulator debug logs
+*-debug.log

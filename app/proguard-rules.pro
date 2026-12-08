@@ -12,35 +12,74 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve line numbers & source attributes for readable release crash stack traces
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# --- Application Entry Points ---
+-keep public class com.example.MainActivity { *; }
 
-# --- Google Mobile Ads (AdMob) ---
+# --- Google Mobile Ads (AdMob) & UMP Consent SDK ---
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.android.gms.ads.identifier.** { *; }
 -keep class com.google.ads.** { *; }
+-keep class com.google.android.ump.** { *; }
 -keep public class com.google.android.gms.common.GooglePlayServicesUtil { *; }
 -keep public class com.google.android.gms.common.GoogleApiAvailability { *; }
 
-# --- Firebase ---
--keep class com.google.firebase.** { *; }
--keep class com.google.android.gms.measurement.** { *; }
--keepnames class com.google.firebase.FirebaseApp { *; }
--keepnames class com.google.firebase.FirebaseOptions { *; }
+# --- Google Play Billing Library v8 ---
+-keep class com.android.billingclient.** { *; }
+-keep interface com.android.billingclient.** { *; }
+-keep class com.android.vending.billing.** { *; }
+-dontwarn com.android.billingclient.**
 
-# --- Play Billing ---
--keep class com.android.billingclient.api.** { *; }
+# --- Jetpack DataStore & Protobuf ---
+-keep class androidx.datastore.** { *; }
+-keep class * extends com.google.protobuf.GeneratedMessageLite { *; }
+-keep class com.google.protobuf.** { *; }
 
-# --- Retrofit / Moshi / OkHttp ---
--keep class com.squareup.moshi.** { *; }
--keep class okhttp3.** { *; }
--keep interface retrofit2.** { *; }
+# --- Kotlin Coroutines ---
+-keepnames class kotlinx.coroutines.internal.MainDispatcherFactory {}
+-keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
+-keepclassmembers class kotlinx.coroutines.** {
+    volatile <fields>;
+}
+-dontwarn kotlinx.coroutines.**
 
-# --- Keep model classes used across reflection/serialization ---
+# --- Jetpack Lifecycle, ViewModel & Navigation ---
+-keep class androidx.lifecycle.** { *; }
+-keep class * extends androidx.lifecycle.ViewModel {
+    <init>(...);
+}
+-keep class * extends androidx.lifecycle.AndroidViewModel {
+    <init>(...);
+}
+-keep class androidx.navigation.** { *; }
+
+# --- App Models, Enums, Billing, Ads & Firebase Classes ---
 -keep class com.example.data.model.** { *; }
+-keep class com.example.data.cloud.** { *; }
 -keep class com.example.billing.** { *; }
+-keep class com.example.ads.** { *; }
+-keepclassmembers class * extends java.lang.Enum {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+}
+-keepclassmembers class * implements android.os.Parcelable {
+    public static final ** CREATOR;
+}
+
+# --- Firebase Firestore, Auth & Credential Manager ---
+-keepattributes *Annotation*
+-keep @androidx.annotation.Keep class * { *; }
+-keepclassmembers class * {
+    @com.google.firebase.firestore.DocumentId *;
+    @com.google.firebase.firestore.ServerTimestamp *;
+    @com.google.firebase.firestore.PropertyName *;
+}
+-keep class com.google.firebase.** { *; }
+-keep class androidx.credentials.** { *; }
+-keep class com.google.android.libraries.identity.googleid.** { *; }
+-dontwarn com.google.firebase.**
+-dontwarn androidx.credentials.**

@@ -134,63 +134,67 @@ fun NativeAdCard(
                 .fillMaxWidth()
                 .testTag("native_ad_view_container"),
             factory = { ctx ->
-                NativeAdView(ctx).apply {
-                    val rootLayout = android.widget.LinearLayout(ctx).apply {
-                        orientation = android.widget.LinearLayout.VERTICAL
-                        setPadding(32, 28, 32, 28)
-                        setBackgroundColor(android.graphics.Color.parseColor("#111827"))
-                    }
-
-                    // Header row: Ad badge + Advertiser
-                    val headerRow = android.widget.LinearLayout(ctx).apply {
-                        orientation = android.widget.LinearLayout.HORIZONTAL
-                    }
-                    val badgeView = TextView(ctx).apply {
-                        text = "AD • SPONSORED"
-                        setTextColor(android.graphics.Color.parseColor("#EAB308"))
-                        textSize = 10f
-                        setTypeface(null, android.graphics.Typeface.BOLD)
-                    }
-                    headerRow.addView(badgeView)
-                    rootLayout.addView(headerRow)
-
-                    // Headline
-                    val headlineView = TextView(ctx).apply {
-                        text = ad.headline ?: "Recommended Partner"
-                        setTextColor(android.graphics.Color.WHITE)
-                        textSize = 15f
-                        setTypeface(null, android.graphics.Typeface.BOLD)
-                        setPadding(0, 8, 0, 4)
-                        maxLines = 1
-                    }
-                    this.headlineView = headlineView
-                    rootLayout.addView(headlineView)
-
-                    // Body
-                    ad.body?.let { bodyText ->
-                        val bodyView = TextView(ctx).apply {
-                            text = bodyText
-                            setTextColor(android.graphics.Color.parseColor("#94A3B8"))
-                            textSize = 12f
-                            maxLines = 2
+                try {
+                    NativeAdView(ctx).apply {
+                        val rootLayout = android.widget.LinearLayout(ctx).apply {
+                            orientation = android.widget.LinearLayout.VERTICAL
+                            setPadding(32, 28, 32, 28)
+                            setBackgroundColor(android.graphics.Color.parseColor("#111827"))
                         }
-                        this.bodyView = bodyView
-                        rootLayout.addView(bodyView)
-                    }
 
-                    // CTA Button
-                    val ctaButton = Button(ctx).apply {
-                        text = ad.callToAction ?: "LEARN MORE"
-                        setBackgroundColor(android.graphics.Color.parseColor("#EAB308"))
-                        setTextColor(android.graphics.Color.parseColor("#0A0E14"))
-                        textSize = 12f
-                        setTypeface(null, android.graphics.Typeface.BOLD)
-                    }
-                    this.callToActionView = ctaButton
-                    rootLayout.addView(ctaButton)
+                        // Header row: Ad badge + Advertiser
+                        val headerRow = android.widget.LinearLayout(ctx).apply {
+                            orientation = android.widget.LinearLayout.HORIZONTAL
+                        }
+                        val badgeView = TextView(ctx).apply {
+                            text = "AD • SPONSORED"
+                            setTextColor(android.graphics.Color.parseColor("#EAB308"))
+                            textSize = 10f
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                        }
+                        headerRow.addView(badgeView)
+                        rootLayout.addView(headerRow)
 
-                    addView(rootLayout)
-                    setNativeAd(ad)
+                        // Headline
+                        val headlineView = TextView(ctx).apply {
+                            text = ad.headline ?: "Recommended Partner"
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 15f
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                            setPadding(0, 8, 0, 4)
+                            maxLines = 1
+                        }
+                        this.headlineView = headlineView
+                        rootLayout.addView(headlineView)
+
+                        // Body
+                        ad.body?.let { bodyText ->
+                            val bodyView = TextView(ctx).apply {
+                                text = bodyText
+                                setTextColor(android.graphics.Color.parseColor("#94A3B8"))
+                                textSize = 12f
+                                maxLines = 2
+                            }
+                            this.bodyView = bodyView
+                            rootLayout.addView(bodyView)
+                        }
+
+                        // CTA Button
+                        val ctaButton = Button(ctx).apply {
+                            text = ad.callToAction ?: "LEARN MORE"
+                            setBackgroundColor(android.graphics.Color.parseColor("#EAB308"))
+                            setTextColor(android.graphics.Color.parseColor("#0A0E14"))
+                            textSize = 12f
+                            setTypeface(null, android.graphics.Typeface.BOLD)
+                        }
+                        this.callToActionView = ctaButton
+                        rootLayout.addView(ctaButton)
+
+                        addView(rootLayout)
+                        setNativeAd(ad)
+                    }
+                } catch (_: Throwable) {
+                    android.view.View(ctx)
                 }
             }
         )

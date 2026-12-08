@@ -10,6 +10,9 @@ import android.net.NetworkRequest
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
+import com.example.ui.util.SoundManager
 import com.google.android.gms.ads.AdError
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -25,6 +28,7 @@ import com.google.android.ump.UserMessagingPlatform
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 
 enum class AdLoadState {
@@ -75,13 +79,22 @@ object AdManager {
     private var isInterstitialShowing = false
 
     private data class PendingRewardedShow(
-        val activity: Activity,
+        val activityRef: WeakReference<Activity>,
         val onRewardEarned: (amount: Int, type: String) -> Unit,
         val onDismissedOrFailed: () -> Unit,
         val onAdUnavailable: ((String) -> Unit)?
     )
 
     private var pendingRewardedShow: PendingRewardedShow? = null
+
+    private fun isActivitySafeForUi(activity: Activity?): Boolean {
+        if (activity == null || activity.isFinishing || activity.isDestroyed) return false
+        return if (activity is ComponentActivity) {
+            activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        } else {
+            true
+        }
+    }
 
     private val _isRewardedAdLoaded = MutableStateFlow(false)
     val isRewardedAdLoaded: StateFlow<Boolean> = _isRewardedAdLoaded.asStateFlow()
@@ -146,11 +159,11 @@ object AdManager {
                 activity,
                 params,
                 {
-                    if (activity.isFinishing || activity.isDestroyed) {
+                    if (!isActivitySafeForUi(activity)) {
                         cancelUmpTimeout()
                         isUmpRequestInFlight = false
                         updateConsentFlags(consentInformation)
-                        if (consentInformation.canRequestAds() || !AdConstants.IS_PRODUCTION) {
+                        if (consentInformation.canRequestAds() || !AdConstants.isReleaseMode) {
                             hasCompletedUmp = true
                             _canRequestAds.value = true
                             initializeMobileAds(appContext)
@@ -159,19 +172,32 @@ object AdManager {
                         }
                         return@requestConsentInfoUpdate
                     }
-                    UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                    try {
+                        UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+                            cancelUmpTimeout()
+                            isUmpRequestInFlight = false
+                            hasCompletedUmp = true
+                            if (formError != null) {
+                                Log.w(TAG, "UMP consent form warning: ${formError.message}")
+                            }
+                            updateConsentFlags(consentInformation)
+                            if (consentInformation.canRequestAds() || (!AdConstants.isReleaseMode && _isOnline.value)) {
+                                _canRequestAds.value = true
+                                initializeMobileAds(appContext)
+                            } else {
+                                Log.w(TAG, "UMP consent does not allow ad requests yet")
+                                clearStuckRewardedLoadingOnConsentUnavailable()
+                            }
+                        }
+                    } catch (e: Throwable) {
                         cancelUmpTimeout()
                         isUmpRequestInFlight = false
                         hasCompletedUmp = true
-                        if (formError != null) {
-                            Log.w(TAG, "UMP consent form warning: ${formError.message}")
-                        }
-                        updateConsentFlags(consentInformation)
-                        if (consentInformation.canRequestAds() || (!AdConstants.IS_PRODUCTION && _isOnline.value)) {
-                            _canRequestAds.value = true
+                        _canRequestAds.value = consentInformation.canRequestAds() || !AdConstants.isReleaseMode
+                        Log.w(TAG, "UMP consent form failed safely: ${e.message}")
+                        if (_canRequestAds.value) {
                             initializeMobileAds(appContext)
                         } else {
-                            Log.w(TAG, "UMP consent does not allow ad requests yet")
                             clearStuckRewardedLoadingOnConsentUnavailable()
                         }
                     }
@@ -181,7 +207,7 @@ object AdManager {
                     isUmpRequestInFlight = false
                     Log.w(TAG, "UMP consent info update failed: ${requestConsentError.message}")
                     updateConsentFlags(consentInformation)
-                    if (consentInformation.canRequestAds() || (!AdConstants.IS_PRODUCTION && _isOnline.value)) {
+                    if (consentInformation.canRequestAds() || (!AdConstants.isReleaseMode && _isOnline.value)) {
                         hasCompletedUmp = true
                         _canRequestAds.value = true
                         initializeMobileAds(appContext)
@@ -194,9 +220,13 @@ object AdManager {
             cancelUmpTimeout()
             isUmpRequestInFlight = false
             hasCompletedUmp = true
-            _canRequestAds.value = true
-            Log.w(TAG, "UMP unavailable in current environment, falling back to MobileAds init", e)
-            initializeMobileAds(appContext)
+            _canRequestAds.value = !AdConstants.isReleaseMode
+            Log.w(TAG, "UMP unavailable in current environment, handling fallback safely", e)
+            if (_canRequestAds.value) {
+                initializeMobileAds(appContext)
+            } else {
+                clearStuckRewardedLoadingOnConsentUnavailable()
+            }
         }
     }
 
@@ -204,7 +234,7 @@ object AdManager {
         val appContext = context.applicationContext
         registerNetworkMonitor(appContext)
         refreshNetworkStatus(appContext)
-        if (!hasCompletedUmp && !AdConstants.IS_PRODUCTION) {
+        if (!hasCompletedUmp && !AdConstants.isReleaseMode) {
             hasCompletedUmp = true
             _canRequestAds.value = true
         }
@@ -220,7 +250,7 @@ object AdManager {
                 Log.w(TAG, "UMP consent request timed out after ${INIT_TIMEOUT_MS}ms")
                 isUmpRequestInFlight = false
                 updateConsentFlags(consentInformation)
-                if (consentInformation.canRequestAds() || (!AdConstants.IS_PRODUCTION && _isOnline.value)) {
+                if (consentInformation.canRequestAds() || (!AdConstants.isReleaseMode && _isOnline.value)) {
                     hasCompletedUmp = true
                     _canRequestAds.value = true
                     initializeMobileAds(appContext)
@@ -247,10 +277,14 @@ object AdManager {
     }
 
     private fun updateConsentFlags(consentInformation: ConsentInformation) {
-        _canRequestAds.value = consentInformation.canRequestAds()
-        _isPrivacyOptionsRequired.value =
-            consentInformation.privacyOptionsRequirementStatus ==
-                ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        try {
+            _canRequestAds.value = consentInformation.canRequestAds()
+            _isPrivacyOptionsRequired.value =
+                consentInformation.privacyOptionsRequirementStatus ==
+                    ConsentInformation.PrivacyOptionsRequirementStatus.REQUIRED
+        } catch (e: Throwable) {
+            Log.w(TAG, "Unable to read UMP consent flags safely: ${e.message}")
+        }
     }
 
     private fun initializeMobileAds(context: Context) {
@@ -310,6 +344,10 @@ object AdManager {
         onComplete: (message: String) -> Unit
     ) {
         refreshNetworkStatus(activity)
+        if (!isActivitySafeForUi(activity)) {
+            onComplete("Privacy settings saved for this session.")
+            return
+        }
         try {
             val consentInformation = UserMessagingPlatform.getConsentInformation(activity)
             UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
@@ -386,6 +424,30 @@ object AdManager {
         }
     }
 
+    fun ensureRewardedPreloaded(context: Context) {
+        val appContext = context.applicationContext
+        if (!refreshNetworkStatus(appContext)) {
+            if (rewardedAd == null) {
+                _rewardedAdState.value = AdLoadState.OFFLINE
+            }
+            return
+        }
+        val activity = context.findActivity()
+        if (!isInitialized) {
+            if (activity != null) {
+                if (!isUmpRequestInFlight) {
+                    initialize(activity)
+                } else {
+                    _rewardedAdState.value = AdLoadState.LOADING
+                }
+            } else {
+                initialize(appContext)
+            }
+            return
+        }
+        refreshExpiredAdsIfNeeded(appContext)
+    }
+
     fun preloadRewardedAd(context: Context) {
         val appContext = context.applicationContext
         if (!refreshNetworkStatus(appContext)) {
@@ -399,30 +461,39 @@ object AdManager {
         }
         if (!isInitialized) {
             if (!isUmpRequestInFlight && !isInitializingMobileAds.get()) {
-                if (_canRequestAds.value || !AdConstants.IS_PRODUCTION) {
+                if (_canRequestAds.value || !AdConstants.isReleaseMode) {
+                    _rewardedAdState.value = AdLoadState.LOADING
                     initializeMobileAds(appContext)
                 } else {
                     isRewardedLoading = false
                     _rewardedAdState.value = AdLoadState.FAILED
-                    failPendingRewardedShow("Sponsor ads require privacy consent before loading.")
+                    failPendingRewardedShow("No sponsor clip available right now.")
                 }
+            } else {
+                _rewardedAdState.value = AdLoadState.LOADING
             }
             return
         }
-        if (rewardedAd != null && !isCacheExpired(rewardedLoadedAtMs)) {
+        val readyAd = rewardedAd
+        if (readyAd != null && !isCacheExpired(rewardedLoadedAtMs)) {
             isRewardedLoading = false
             cancelRewardedTimeout()
             _rewardedAdState.value = AdLoadState.READY
             val pending = pendingRewardedShow
             pendingRewardedShow = null
             if (pending != null) {
-                showLoadedRewardedAd(
-                    activity = pending.activity,
-                    ad = rewardedAd!!,
-                    onRewardEarned = pending.onRewardEarned,
-                    onDismissedOrFailed = pending.onDismissedOrFailed,
-                    onAdUnavailable = pending.onAdUnavailable
-                )
+                val pendingActivity = pending.activityRef.get()
+                if (pendingActivity != null && isActivitySafeForUi(pendingActivity)) {
+                    showLoadedRewardedAd(
+                        activity = pendingActivity,
+                        ad = readyAd,
+                        onRewardEarned = pending.onRewardEarned,
+                        onDismissedOrFailed = pending.onDismissedOrFailed,
+                        onAdUnavailable = pending.onAdUnavailable
+                    )
+                } else {
+                    pending.onDismissedOrFailed()
+                }
             }
             return
         }
@@ -455,9 +526,10 @@ object AdManager {
 
                         val pending = pendingRewardedShow
                         pendingRewardedShow = null
-                        if (pending != null && rewardedLoadGeneration == generation) {
+                        val pendingActivity = pending?.activityRef?.get()
+                        if (pending != null && rewardedLoadGeneration == generation && pendingActivity != null && isActivitySafeForUi(pendingActivity)) {
                             showLoadedRewardedAd(
-                                activity = pending.activity,
+                                activity = pendingActivity,
                                 ad = ad,
                                 onRewardEarned = pending.onRewardEarned,
                                 onDismissedOrFailed = pending.onDismissedOrFailed,
@@ -481,7 +553,7 @@ object AdManager {
                             if (_isOnline.value) AdLoadState.FAILED else AdLoadState.OFFLINE
                         isRewardedLoading = false
 
-                        failPendingRewardedShow("No sponsor video available right now. Please try again shortly.")
+                        failPendingRewardedShow("No sponsor clip available right now.")
                         scheduleRewardedReload(appContext)
                     }
                 }
@@ -493,7 +565,7 @@ object AdManager {
             rewardedAd = null
             _isRewardedAdLoaded.value = false
             _rewardedAdState.value = AdLoadState.FAILED
-            failPendingRewardedShow("Unable to load sponsor video right now.")
+            failPendingRewardedShow("No sponsor clip available right now.")
         }
     }
 
@@ -507,7 +579,7 @@ object AdManager {
                 rewardedLoadedAtMs = 0L
                 _isRewardedAdLoaded.value = false
                 _rewardedAdState.value = if (_isOnline.value) AdLoadState.FAILED else AdLoadState.OFFLINE
-                failPendingRewardedShow("Sponsor video took too long to load. Please try again.")
+                failPendingRewardedShow("No sponsor clip available right now.")
             }
         }
         rewardedTimeoutRunnable = timeout
@@ -547,11 +619,7 @@ object AdManager {
         onDismissedOrFailed: () -> Unit = {},
         onAdUnavailable: ((String) -> Unit)? = null
     ) {
-        if (activity.isFinishing || activity.isDestroyed) {
-            onDismissedOrFailed()
-            return
-        }
-        if (isRewardedShowing) {
+        if (!isActivitySafeForUi(activity) || isRewardedShowing) {
             onDismissedOrFailed()
             return
         }
@@ -586,7 +654,7 @@ object AdManager {
             pendingRewardedShow?.onDismissedOrFailed?.invoke()
             rewardedRetryCount = 0
             pendingRewardedShow = PendingRewardedShow(
-                activity = activity,
+                activityRef = WeakReference(activity),
                 onRewardEarned = onRewardEarned,
                 onDismissedOrFailed = onDismissedOrFailed,
                 onAdUnavailable = onAdUnavailable
@@ -611,17 +679,19 @@ object AdManager {
         onDismissedOrFailed: () -> Unit,
         onAdUnavailable: ((String) -> Unit)?
     ) {
-        if (activity.isFinishing || activity.isDestroyed) {
+        if (!isActivitySafeForUi(activity)) {
             onDismissedOrFailed()
             return
         }
         val appContext = activity.applicationContext
         val finished = AtomicBoolean(false)
+        val rewardGranted = AtomicBoolean(false)
         isRewardedShowing = true
 
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdShowedFullScreenContent() {
                 Log.d(TAG, "Rewarded ad showed full-screen content")
+                SoundManager.setFullScreenAdShowing(appContext, true)
             }
 
             override fun onAdImpression() {
@@ -634,6 +704,7 @@ object AdManager {
 
             override fun onAdDismissedFullScreenContent() {
                 Log.d(TAG, "Rewarded ad dismissed by user")
+                SoundManager.setFullScreenAdShowing(appContext, false)
                 isRewardedShowing = false
                 isRewardedLoading = false
                 rewardedAd = null
@@ -652,6 +723,7 @@ object AdManager {
                     TAG,
                     "Rewarded ad failed to show (code=${adError.code}, domain=${adError.domain}): ${adError.message}"
                 )
+                SoundManager.setFullScreenAdShowing(appContext, false)
                 isRewardedShowing = false
                 isRewardedLoading = false
                 rewardedAd = null
@@ -659,7 +731,7 @@ object AdManager {
                 rewardedRetryCount = 0
                 _isRewardedAdLoaded.value = false
                 _rewardedAdState.value = AdLoadState.FAILED
-                onAdUnavailable?.invoke("Unable to display sponsor ad right now. Please try again.")
+                onAdUnavailable?.invoke("No sponsor clip available right now.")
                 if (finished.compareAndSet(false, true)) {
                     onDismissedOrFailed()
                 }
@@ -668,12 +740,16 @@ object AdManager {
         }
 
         try {
+            SoundManager.setFullScreenAdShowing(appContext, true)
             ad.show(activity) { rewardItem ->
                 Log.d(TAG, "User earned reward: ${rewardItem.amount} ${rewardItem.type}")
-                onRewardEarned(rewardItem.amount, rewardItem.type)
+                if (rewardGranted.compareAndSet(false, true)) {
+                    onRewardEarned(rewardItem.amount, rewardItem.type)
+                }
             }
         } catch (e: Throwable) {
             Log.e(TAG, "Exception showing rewarded ad", e)
+            SoundManager.setFullScreenAdShowing(appContext, false)
             isRewardedShowing = false
             isRewardedLoading = false
             rewardedAd = null
@@ -701,7 +777,7 @@ object AdManager {
         }
         if (!isInitialized) {
             if (!isUmpRequestInFlight && !isInitializingMobileAds.get() &&
-                (_canRequestAds.value || !AdConstants.IS_PRODUCTION)
+                (_canRequestAds.value || !AdConstants.isReleaseMode)
             ) {
                 initializeMobileAds(appContext)
             }
@@ -826,7 +902,7 @@ object AdManager {
         activity: Activity,
         onDismissed: () -> Unit
     ) {
-        if (_isAdFreeUser.value || activity.isFinishing || activity.isDestroyed || isInterstitialShowing) {
+        if (_isAdFreeUser.value || !isActivitySafeForUi(activity) || isInterstitialShowing) {
             onDismissed()
             return
         }
@@ -852,6 +928,7 @@ object AdManager {
             currentAd.fullScreenContentCallback = object : FullScreenContentCallback() {
                 override fun onAdShowedFullScreenContent() {
                     Log.d(TAG, "Interstitial ad showed full-screen content")
+                    SoundManager.setFullScreenAdShowing(appContext, true)
                 }
 
                 override fun onAdImpression() {
@@ -860,6 +937,7 @@ object AdManager {
 
                 override fun onAdDismissedFullScreenContent() {
                     Log.d(TAG, "Interstitial ad dismissed")
+                    SoundManager.setFullScreenAdShowing(appContext, false)
                     isInterstitialShowing = false
                     isInterstitialLoading = false
                     lastInterstitialShownAtMs = System.currentTimeMillis()
@@ -879,6 +957,7 @@ object AdManager {
                         TAG,
                         "Interstitial ad failed to show (code=${adError.code}, domain=${adError.domain}): ${adError.message}"
                     )
+                    SoundManager.setFullScreenAdShowing(appContext, false)
                     isInterstitialShowing = false
                     isInterstitialLoading = false
                     interstitialAd = null
@@ -893,9 +972,11 @@ object AdManager {
                 }
             }
             try {
+                SoundManager.setFullScreenAdShowing(appContext, true)
                 currentAd.show(activity)
             } catch (e: Throwable) {
                 Log.e(TAG, "Exception showing interstitial ad", e)
+                SoundManager.setFullScreenAdShowing(appContext, false)
                 isInterstitialShowing = false
                 isInterstitialLoading = false
                 interstitialAd = null

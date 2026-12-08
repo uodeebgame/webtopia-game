@@ -12,6 +12,7 @@ import com.example.data.repository.UserPreferencesRepository
 import com.example.data.util.ValidationEngine
 import com.example.ui.util.SoundManager
 import com.example.ui.util.SoundType
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,6 +23,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 class ChallengeViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val safeHandler = CoroutineExceptionHandler { _, throwable ->
+        android.util.Log.e("ChallengeViewModel", "Unhandled coroutine error", throwable)
+    }
 
     private val userPrefsRepo = UserPreferencesRepository(application.applicationContext)
     private val challengeRepo = ChallengeRepository(application.applicationContext)
@@ -103,7 +108,7 @@ class ChallengeViewModel(application: Application) : AndroidViewModel(applicatio
             if (canRevealHint()) {
                 _hintRevealed.value = true
                 SoundManager.playSound(SoundType.HINT_REVEAL, soundEnabled)
-                viewModelScope.launch {
+                viewModelScope.launch(safeHandler) {
                     userPrefsRepo.incrementHintCount()
                 }
             }
@@ -115,7 +120,7 @@ class ChallengeViewModel(application: Application) : AndroidViewModel(applicatio
         _isMeditating.value = true
         _meditationCountdown.value = 15
         meditationJob?.cancel()
-        meditationJob = viewModelScope.launch {
+        meditationJob = viewModelScope.launch(safeHandler) {
             for (i in 15 downTo 1) {
                 _meditationCountdown.value = i
                 delay(1000)
@@ -135,7 +140,7 @@ class ChallengeViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun rewardAdWatchedForHint() {
         _hintRevealed.value = true
-        viewModelScope.launch {
+        viewModelScope.launch(safeHandler) {
             userPrefsRepo.addHintScrolls(2)
             SoundManager.playSound(SoundType.PURCHASE_SUCCESS, true)
         }
@@ -144,7 +149,7 @@ class ChallengeViewModel(application: Application) : AndroidViewModel(applicatio
     fun submitAnswer(settings: GameSettings) {
         val challenge = _currentChallenge.value ?: return
 
-        viewModelScope.launch {
+        viewModelScope.launch(safeHandler) {
             userPrefsRepo.incrementAttempts()
         }
 
@@ -173,7 +178,7 @@ class ChallengeViewModel(application: Application) : AndroidViewModel(applicatio
                 settings.soundEnabled
             )
 
-            viewModelScope.launch {
+            viewModelScope.launch(safeHandler) {
                 userPrefsRepo.recordLevelCompleted(
                     challengeId = challenge.id,
                     earnedXp = finalReward,

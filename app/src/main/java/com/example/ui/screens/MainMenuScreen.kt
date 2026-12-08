@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -86,11 +87,20 @@ fun MainMenuScreen(
 ) {
     val context = LocalContext.current
     val profile by gameViewModel.playerProfile.collectAsState()
-    val equippedSkin = ShopCatalog.skins[profile.equippedSkinId] ?: ShopCatalog.skins["skin_default"]!!
+    val equippedSkin = ShopCatalog.skins[profile.equippedSkinId]
+        ?: ShopCatalog.skins["skin_default"]
+        ?: ShopCatalog.skins.values.first()
 
     Scaffold(
         containerColor = DarkBg,
-        contentWindowInsets = WindowInsets.safeDrawing
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            BannerAdView(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
     ) { innerPadding ->
         ResponsiveScreenContainer(
             modifier = Modifier.padding(innerPadding)
@@ -408,8 +418,7 @@ fun MainMenuScreen(
                 rankTitle = profile.rankTitle
             )
 
-            // Bottom Banner Ad
-            BannerAdView(modifier = Modifier.padding(top = 6.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
         }
     }

@@ -12,10 +12,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.egyphs.webtopia.qrcmrm.R
 import com.example.ui.theme.DarkBg
-import com.example.ui.theme.GlitchPurple
 import com.example.ui.theme.GoldPrimary
 import com.example.ui.theme.TextMuted
 
@@ -83,6 +85,7 @@ fun EgyptPhsSplashScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
@@ -116,7 +119,7 @@ fun EgyptPhsSplashScreen(
             Text(
                 text = "A division of EgyptPhs Entertainment",
                 style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                color = com.example.ui.theme.TextMuted,
+                color = TextMuted,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
             )
         }

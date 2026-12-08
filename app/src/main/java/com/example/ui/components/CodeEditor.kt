@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -77,7 +79,9 @@ fun CodeEditor(
     isResetEnabled: Boolean = true,
     onFocusChanged: (Boolean) -> Unit = {}
 ) {
-    val theme = ShopCatalog.themes[themeId] ?: ShopCatalog.themes["theme_cyber"]!!
+    val theme = ShopCatalog.themes[themeId]
+        ?: ShopCatalog.themes["theme_cyber"]
+        ?: ShopCatalog.themes.values.first()
     val bgColor = if (highContrastMode) Color(0xFF020617) else Color(theme.bgHex)
     val gutterColor = if (highContrastMode) Color(0xFF0F172A) else Color(theme.surfaceHex)
     val textColor = if (highContrastMode) Color(0xFFFFFFFF) else Color(theme.textHex)
@@ -95,6 +99,7 @@ fun CodeEditor(
     val clampedErrorLine = errorLine?.coerceIn(1, lineCount)
 
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val horizontalScrollState = rememberScrollState()
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     var isFocused by remember { mutableStateOf(false) }
     val isImeVisible = WindowInsets.isImeVisible
@@ -107,9 +112,9 @@ fun CodeEditor(
         val cursorPos = textFieldValue.selection.end.coerceIn(0, layout.layoutInput.text.length)
         val cursorRect = layout.getCursorRect(cursorPos)
         val paddedRect = Rect(
-            left = cursorRect.left,
+            left = (cursorRect.left - 32f).coerceAtLeast(0f),
             top = (cursorRect.top - 28f).coerceAtLeast(0f),
-            right = cursorRect.right,
+            right = cursorRect.right + 64f,
             bottom = cursorRect.bottom + 56f
         )
         bringIntoViewRequester.bringIntoView(paddedRect)
@@ -122,9 +127,9 @@ fun CodeEditor(
             val cursorPos = textFieldValue.selection.end.coerceIn(0, layout.layoutInput.text.length)
             val cursorRect = layout.getCursorRect(cursorPos)
             val paddedRect = Rect(
-                left = cursorRect.left,
+                left = (cursorRect.left - 32f).coerceAtLeast(0f),
                 top = (cursorRect.top - 28f).coerceAtLeast(0f),
-                right = cursorRect.right,
+                right = cursorRect.right + 64f,
                 bottom = cursorRect.bottom + 56f
             )
             bringIntoViewRequester.bringIntoView(paddedRect)
@@ -298,35 +303,42 @@ fun CodeEditor(
                     Spacer(modifier = Modifier.width(8.dp))
                 }
 
-                // Interactive Text Input
-                BasicTextField(
-                    value = textFieldValue,
-                    onValueChange = onTextFieldValueChange,
+                // Interactive Text Input (horizontally scrollable, no soft wrap, min 3 lines)
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .defaultMinSize(minHeight = 112.dp)
-                        .bringIntoViewRequester(bringIntoViewRequester)
-                        .onFocusChanged { focusState ->
-                            isFocused = focusState.isFocused
-                            onFocusChanged(focusState.isFocused)
-                        }
-                        .testTag("code_text_field"),
-                    textStyle = TextStyle(
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = codeFontSize,
-                        lineHeight = codeLineHeight,
-                        fontWeight = FontWeight.Normal,
-                        color = textColor
-                    ),
-                    keyboardOptions = KeyboardOptions(
-                        capitalization = KeyboardCapitalization.None,
-                        autoCorrectEnabled = false,
-                        keyboardType = KeyboardType.Ascii,
-                        imeAction = ImeAction.Default
-                    ),
-                    onTextLayout = { textLayoutResult = it },
-                    cursorBrush = SolidColor(accentColor)
-                )
+                        .weight(1f)
+                        .horizontalScroll(horizontalScrollState)
+                ) {
+                    BasicTextField(
+                        value = textFieldValue,
+                        onValueChange = onTextFieldValueChange,
+                        modifier = Modifier
+                            .widthIn(min = 280.dp)
+                            .defaultMinSize(minHeight = 104.dp)
+                            .bringIntoViewRequester(bringIntoViewRequester)
+                            .onFocusChanged { focusState ->
+                                isFocused = focusState.isFocused
+                                onFocusChanged(focusState.isFocused)
+                            }
+                            .testTag("code_text_field"),
+                        textStyle = TextStyle(
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = codeFontSize,
+                            lineHeight = codeLineHeight,
+                            fontWeight = FontWeight.Normal,
+                            color = textColor
+                        ),
+                        minLines = 3,
+                        keyboardOptions = KeyboardOptions(
+                            capitalization = KeyboardCapitalization.None,
+                            autoCorrectEnabled = false,
+                            keyboardType = KeyboardType.Ascii,
+                            imeAction = ImeAction.None
+                        ),
+                        onTextLayout = { textLayoutResult = it },
+                        cursorBrush = SolidColor(accentColor)
+                    )
+                }
             }
         }
     }

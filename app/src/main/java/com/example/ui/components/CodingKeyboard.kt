@@ -293,16 +293,7 @@ fun CodingKeyboard(
                     when (selectedCategory) {
                         KeyboardCategory.SYMBOLS -> {
                             val handleSymbolClick: (String) -> Unit = { sym ->
-                                when (sym) {
-                                    "\"" -> onInsertText("\"\"", 1)
-                                    "'" -> onInsertText("''", 1)
-                                    "`" -> onInsertText("``", 1)
-                                    "{" -> onInsertText("{}", 1)
-                                    "(" -> onInsertText("()", 1)
-                                    "[" -> onInsertText("[]", 1)
-                                    "<" -> onInsertText("<>", 1)
-                                    else -> onInsertText(sym, sym.length)
-                                }
+                                onInsertText(sym, sym.length)
                             }
 
                             if (isCompactMode) {
@@ -359,13 +350,22 @@ fun CodingKeyboard(
                         }
 
                         KeyboardCategory.TEMPLE -> {
-                            // Scrolling rows of contextual keywords/tags
+                            val quickPunctuation = remember { listOf("\"", ":", "/", "=", "<", ">") }
+                            // Scrolling row of quick punctuation chips + contextual temple keywords/tags
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                quickPunctuation.forEach { sym ->
+                                    KeyChip(
+                                        label = sym,
+                                        isKeyword = false,
+                                        onClick = { onInsertText(sym, sym.length) },
+                                        accentColor = accentColor
+                                    )
+                                }
                                 templeKeywords.forEach { kw ->
                                     KeyChip(
                                         label = kw,

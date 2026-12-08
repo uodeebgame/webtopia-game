@@ -38,6 +38,8 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lightbulb
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.MusicOff
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RadioButtonChecked
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
@@ -67,6 +69,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -118,6 +121,7 @@ import com.example.ui.theme.RubyError
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextWhite
 import com.example.ui.util.HapticHelper
+import com.example.ui.util.SoundManager
 import com.example.ui.util.SoundType
 import com.example.viewmodel.ChallengeViewModel
 import com.example.viewmodel.GameViewModel
@@ -141,7 +145,7 @@ fun ChallengeScreen(
         challengeViewModel.loadChallenge(challengeId)
         if (!isInspectionMode) {
             AdManager.refreshNetworkStatus(context)
-            AdManager.refreshExpiredAdsIfNeeded(context)
+            AdManager.ensureRewardedPreloaded(context.findActivity() ?: context)
         }
     }
 
@@ -167,6 +171,16 @@ fun ChallengeScreen(
     var showResetConfirmDialog by remember { mutableStateOf(false) }
     var isHintAdWaiting by remember { mutableStateOf(false) }
     var dialogAdError by remember { mutableStateOf<String?>(null) }
+
+    val isAnyDialogVisible = showResetConfirmDialog || showOutOfHintsDialog || isMeditating
+    LaunchedEffect(isAnyDialogVisible) {
+        SoundManager.setModalDialogVisible(context, isAnyDialogVisible)
+    }
+    DisposableEffect(Unit) {
+        onDispose {
+            SoundManager.setModalDialogVisible(context, false)
+        }
+    }
 
     LaunchedEffect(isHintAdWaiting) {
         if (isHintAdWaiting) {
@@ -203,7 +217,7 @@ fun ChallengeScreen(
         return
     }
 
-    val currentCh = challenge!!
+    val currentCh = challenge ?: return
     val temple = TempleType.fromId(currentCh.temple)
     val isCapstone = currentCh.isCapstone
     val isCodeModified = userCode != currentCh.initialCode
@@ -340,6 +354,21 @@ fun ChallengeScreen(
                     }
                 },
                 actions = {
+                    IconButton(
+                        onClick = {
+                            HapticHelper.perform(haptic, settings.hapticsEnabled)
+                            gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                            gameViewModel.toggleMusic()
+                        },
+                        modifier = Modifier.testTag("challenge_music_toggle_button")
+                    ) {
+                        Icon(
+                            imageVector = if (settings.musicEnabled) Icons.Default.MusicNote else Icons.Default.MusicOff,
+                            contentDescription = if (settings.musicEnabled) "Mute Temple Music" else "Unmute Temple Music",
+                            tint = if (settings.musicEnabled) temple.themeColor else TextMuted
+                        )
+                    }
+
                     // Hint Scrolls Counter Pill
                     Box(
                         modifier = Modifier
@@ -544,61 +573,14 @@ fun ChallengeScreen(
                 }
             } else {
                 // Coding Challenge Layout:
-                // 1) Pinned sticky Mission Scroll right under top HUD
-                // 2) Docked CodingKeyboard symbol/snippet toolbar cleanly above editor
-                // 3) Scrollable middle CodeEditor workspace (cursor kept visible above keyboard)
-                // 4) Non-overlapping compact bottom action bar (Hint, Safe Reset, Submit)
+                // 1) Single scrollable workspace containing Mission Scroll, CodingKeyboard,
+                //    optional Paste Starter Code helper, CodeEditor, Hints, and Validation Feedback
+                // 2) Single compact pinned bottom action bar (Hint, Reset, Submit) above IME
                 val workspaceScrollState = rememberScrollState()
+                val isFixErrorScroll = currentCh.initialCode.isNotBlank() &&
+                    (currentCh.type == "fix_error" || currentCh.type == "debugging" || currentCh.errorType != null)
+
                 Column(modifier = Modifier.fillMaxSize()) {
-                    PinnedMissionScrollCard(
-                        challenge = currentCh,
-                        templeColor = temple.themeColor,
-                        liveSummary = liveSummary,
-                        isExpanded = isPromptExpanded,
-                        isMultipleChoice = false,
-                        onToggleExpand = { isPromptExpanded = !isPromptExpanded },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                horizontal = 16.dp,
-                                vertical = if (isTypingActive) 4.dp else 8.dp
-                            )
-                    )
-
-                    // Docked Symbol / Snippet Toolbar positioned cleanly above scrollable CodeEditor
-                    CodingKeyboard(
-                        templeId = currentCh.temple,
-                        onInsertText = { textToInsert, cursorOffset ->
-                            gameViewModel.playSfx(SoundType.BUTTON_CLICK)
-                            val updated = insertTextIntoTextField(codeTextFieldValue, textToInsert, cursorOffset)
-                            codeTextFieldValue = updated
-                            challengeViewModel.updateCode(updated.text)
-                        },
-                        onBackspace = {
-                            gameViewModel.playSfx(SoundType.BUTTON_CLICK)
-                            val updated = backspaceTextField(codeTextFieldValue)
-                            codeTextFieldValue = updated
-                            challengeViewModel.updateCode(updated.text)
-                        },
-                        onIndent = {
-                            gameViewModel.playSfx(SoundType.BUTTON_CLICK)
-                            val updated = insertTextIntoTextField(codeTextFieldValue, "  ", 2)
-                            codeTextFieldValue = updated
-                            challengeViewModel.updateCode(updated.text)
-                        },
-                        accentColor = temple.themeColor,
-                        isCompactMode = isImeVisible,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(
-                                start = 16.dp,
-                                end = 16.dp,
-                                bottom = if (isImeVisible) 6.dp else 8.dp
-                            )
-                    )
-
-                    HorizontalDivider(color = DarkSurfaceVariant.copy(alpha = 0.7f), thickness = 1.dp)
-
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -606,12 +588,89 @@ fun ChallengeScreen(
                             .verticalScroll(workspaceScrollState)
                             .padding(
                                 horizontal = 16.dp,
-                                vertical = if (isImeVisible) 8.dp else 12.dp
+                                vertical = if (isImeVisible) 8.dp else 10.dp
                             ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(if (isImeVisible) 8.dp else 10.dp)
                     ) {
+                        PinnedMissionScrollCard(
+                            challenge = currentCh,
+                            templeColor = temple.themeColor,
+                            liveSummary = liveSummary,
+                            isExpanded = isPromptExpanded,
+                            isMultipleChoice = false,
+                            onToggleExpand = { isPromptExpanded = !isPromptExpanded },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
                         if (isCapstone && !isTypingActive) {
                             BossEncounterBanner()
+                        }
+
+                        CodingKeyboard(
+                            templeId = currentCh.temple,
+                            onInsertText = { textToInsert, cursorOffset ->
+                                gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                val updated = insertTextIntoTextField(codeTextFieldValue, textToInsert, cursorOffset)
+                                codeTextFieldValue = updated
+                                challengeViewModel.updateCode(updated.text)
+                            },
+                            onBackspace = {
+                                gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                val updated = backspaceTextField(codeTextFieldValue)
+                                codeTextFieldValue = updated
+                                challengeViewModel.updateCode(updated.text)
+                            },
+                            onIndent = {
+                                gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                val updated = insertTextIntoTextField(codeTextFieldValue, "  ", 2)
+                                codeTextFieldValue = updated
+                                challengeViewModel.updateCode(updated.text)
+                            },
+                            accentColor = temple.themeColor,
+                            isCompactMode = isImeVisible,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        if (isFixErrorScroll) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                OutlinedButton(
+                                    onClick = {
+                                        HapticHelper.perform(haptic, settings.hapticsEnabled)
+                                        gameViewModel.playSfx(SoundType.BUTTON_CLICK)
+                                        val starter = currentCh.initialCode
+                                        codeTextFieldValue = TextFieldValue(
+                                            text = starter,
+                                            selection = TextRange(starter.length)
+                                        )
+                                        challengeViewModel.updateCode(starter)
+                                    },
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 40.dp)
+                                        .testTag("paste_starter_code_button"),
+                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    border = BorderStroke(1.dp, temple.themeColor.copy(alpha = 0.6f)),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        contentColor = temple.themeColor
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Refresh,
+                                        contentDescription = "Paste starter code",
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(
+                                        text = "Paste starter code",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
 
                         CodeEditor(
@@ -640,8 +699,7 @@ fun ChallengeScreen(
                             ValidationFeedbackCard(result = result)
                         }
 
-                        // Keep secondary ad-hint control reachable inside scroll workspace while IME keyboard is open
-                        if (isImeVisible && !hintRevealed && !playerProfile.hasUnlimitedHints) {
+                        if (!hintRevealed && !playerProfile.hasUnlimitedHints) {
                             RewardedHintAdButton(
                                 isHintAdLoading = isHintAdLoading,
                                 isHintAdOffline = isHintAdOffline,
@@ -650,83 +708,70 @@ fun ChallengeScreen(
                         }
                     }
 
-                    // Pinned Bottom Controls Bar (min 48.dp touch targets, 12.dp+ spacing)
+                    // Compact Pinned Bottom Controls Bar (min 48.dp touch targets, stays visible above IME)
                     Surface(
                         color = DarkSurface,
                         tonalElevation = 4.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .border(1.dp, DarkSurfaceVariant.copy(alpha = 0.6f))
                                 .padding(
                                     horizontal = 16.dp,
-                                    vertical = if (isImeVisible) 8.dp else 12.dp
+                                    vertical = if (isImeVisible) 8.dp else 10.dp
                                 ),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                            HintActionButton(
+                                hintRevealed = hintRevealed,
+                                hasUnlimitedHints = playerProfile.hasUnlimitedHints,
+                                hintScrollsRemaining = playerProfile.hintScrollsRemaining,
+                                onClick = triggerHintClick,
+                                modifier = Modifier.weight(0.32f)
+                            )
+
+                            OutlinedButton(
+                                onClick = requestSafeReset,
+                                enabled = isCodeModified,
+                                modifier = Modifier
+                                    .weight(0.28f)
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .testTag("safe_reset_button"),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = RubyError,
+                                    disabledContentColor = TextMuted.copy(alpha = 0.5f)
+                                ),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (isCodeModified) RubyError.copy(alpha = 0.7f) else DarkSurfaceVariant
+                                )
                             ) {
-                                HintActionButton(
-                                    hintRevealed = hintRevealed,
-                                    hasUnlimitedHints = playerProfile.hasUnlimitedHints,
-                                    hintScrollsRemaining = playerProfile.hintScrollsRemaining,
-                                    onClick = triggerHintClick,
-                                    modifier = Modifier.weight(0.32f)
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Reset Code",
+                                    modifier = Modifier.size(16.dp)
                                 )
-
-                                OutlinedButton(
-                                    onClick = requestSafeReset,
-                                    enabled = isCodeModified,
-                                    modifier = Modifier
-                                        .weight(0.28f)
-                                        .defaultMinSize(minHeight = 48.dp)
-                                        .testTag("safe_reset_button"),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        contentColor = RubyError,
-                                        disabledContentColor = TextMuted.copy(alpha = 0.5f)
-                                    ),
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isCodeModified) RubyError.copy(alpha = 0.7f) else DarkSurfaceVariant
-                                    )
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = "Reset Code",
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "Reset",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-
-                                SubmitActionButton(
-                                    isCapstone = isCapstone,
-                                    templeColor = temple.themeColor,
-                                    onClick = triggerSubmitClick,
-                                    modifier = Modifier.weight(0.40f)
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "Reset",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 12.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
 
-                            if (!isImeVisible && !hintRevealed && !playerProfile.hasUnlimitedHints) {
-                                RewardedHintAdButton(
-                                    isHintAdLoading = isHintAdLoading,
-                                    isHintAdOffline = isHintAdOffline,
-                                    onClick = triggerRewardedHintClick
-                                )
-                            }
+                            SubmitActionButton(
+                                isCapstone = isCapstone,
+                                templeColor = temple.themeColor,
+                                onClick = triggerSubmitClick,
+                                modifier = Modifier.weight(0.40f)
+                            )
                         }
                     }
                 }

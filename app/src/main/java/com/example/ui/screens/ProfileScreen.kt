@@ -81,8 +81,12 @@ fun ProfileScreen(
 ) {
     val profile by gameViewModel.playerProfile.collectAsState()
     val allBadges = gameViewModel.allBadges
-    val equippedSkin = ShopCatalog.skins[profile.equippedSkinId] ?: ShopCatalog.skins["skin_default"]!!
-    val equippedTheme = ShopCatalog.themes[profile.equippedThemeId] ?: ShopCatalog.themes["theme_cyber"]!!
+    val equippedSkin = ShopCatalog.skins[profile.equippedSkinId]
+        ?: ShopCatalog.skins["skin_default"]
+        ?: ShopCatalog.skins.values.first()
+    val equippedTheme = ShopCatalog.themes[profile.equippedThemeId]
+        ?: ShopCatalog.themes["theme_cyber"]
+        ?: ShopCatalog.themes.values.first()
 
     Scaffold(
         containerColor = DarkBg,

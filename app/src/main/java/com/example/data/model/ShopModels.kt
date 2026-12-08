@@ -4,7 +4,7 @@ enum class ShopCategory(val displayName: String) {
     MASTERY_MODULE("Mastery DLC"),
     KAI_SKIN("Shinobi Skins"),
     EDITOR_THEME("Scroll Themes"),
-    CONVENIENCE("Convenience & Boosts")
+    CONVENIENCE("Boosts & Ads")
 }
 
 enum class Currency(
