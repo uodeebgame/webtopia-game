@@ -1,6 +1,7 @@
 package com.example.ads
 
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.TextView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,6 +35,7 @@ import com.google.android.gms.ads.AdListener
 import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.nativead.MediaView
 import com.google.android.gms.ads.nativead.NativeAd
 import com.google.android.gms.ads.nativead.NativeAdView
 import kotlinx.coroutines.delay
@@ -166,6 +168,17 @@ fun NativeAdCard(
                         }
                         this.headlineView = headlineView
                         rootLayout.addView(headlineView)
+
+                        // Main image / video asset (MediaView required by AdMob native ads)
+                        val mediaView = MediaView(ctx).apply {
+                            layoutParams = android.widget.LinearLayout.LayoutParams(
+                                android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
+                                (ctx.resources.displayMetrics.density * 140).toInt()
+                            )
+                            setImageScaleType(ImageView.ScaleType.CENTER_CROP)
+                        }
+                        this.mediaView = mediaView
+                        rootLayout.addView(mediaView)
 
                         // Body
                         ad.body?.let { bodyText ->
