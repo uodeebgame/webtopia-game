@@ -16,7 +16,6 @@ concurrency:
 jobs:
   publish:
     runs-on: ubuntu-latest
-    environment: production # Optional manual approval gate before production deploys
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
