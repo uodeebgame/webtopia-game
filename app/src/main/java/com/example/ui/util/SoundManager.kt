@@ -29,7 +29,7 @@ enum class SoundType {
 object SoundManager {
     private const val TAG = "SoundManager"
     private const val SAMPLE_RATE = 22050
-    private const val BGM_VOLUME = 0.42f
+    private const val BGM_VOLUME = 0.75f
 
     private val sfxExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "WebtopiaSFXThread").apply { isDaemon = true }

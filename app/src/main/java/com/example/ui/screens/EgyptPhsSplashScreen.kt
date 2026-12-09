@@ -90,10 +90,10 @@ fun EgyptPhsSplashScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // EgyptPhs Logo (app icon)
+            // Egyphs Studio Logo (development studio branding)
             Image(
-                painter = painterResource(id = R.drawable.ic_app_icon),
-                contentDescription = "EgyptPhs Studio Logo",
+                painter = painterResource(id = R.drawable.egyphs_logo_new_trans),
+                contentDescription = "Egyphs Studio Logo",
                 modifier = Modifier
                     .scale(pulseScale)
                     .width(140.dp)

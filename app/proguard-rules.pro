@@ -20,6 +20,9 @@
 # --- Application Entry Points ---
 -keep public class com.example.MainActivity { *; }
 
+# --- Application classes (prevent R8 stripping/obfuscation in release builds) ---
+-keep class com.example.** { *; }
+
 # --- Google Mobile Ads (AdMob) & UMP Consent SDK ---
 -keep class com.google.android.gms.ads.** { *; }
 -keep class com.google.android.gms.ads.identifier.** { *; }
@@ -69,6 +72,11 @@
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
 }
+
+# --- WorkManager (required by androidx.startup InitializationProvider) ---
+-keep class androidx.work.** { *; }
+-keep class androidx.sqlite.db.** { *; }
+-keepnames class androidx.work.impl.WorkDatabase { *; }
 
 # --- Firebase Firestore, Auth & Credential Manager ---
 -keepattributes *Annotation*
