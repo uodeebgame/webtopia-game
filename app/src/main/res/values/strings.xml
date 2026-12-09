@@ -1,3 +1,7 @@
 <resources>
     <string name="app_name">Webtopia</string>
+    <!-- Placeholder: real value is normally generated from google-services.json.
+         Google Sign-In / Cloud Auth requires a real Firebase web client ID
+         and will fail gracefully on this emulator build without it. -->
+    <string name="default_web_client_id" translatable="false">PLACEHOLDER_DEFAULT_WEB_CLIENT_ID</string>
 </resources>
